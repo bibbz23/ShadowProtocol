@@ -115,6 +115,37 @@ bool World::clearSight(Vec2 a, Vec2 b) const {
     return true;
 }
 
+std::optional<std::size_t> World::nearbyDoor(Vec2 from, float range) const {
+    std::optional<std::size_t> nearest;
+    float bestDistance = range * range;
+    for (std::size_t i = 0; i < obstacles_.size(); ++i) {
+        const auto& door = obstacles_[i];
+        if (door.kind != Kind::Door) continue;
+
+        const Rect bounds = door.bounds;
+        const Vec2 closest{
+            std::clamp(from.x, bounds.x, bounds.x + bounds.w),
+            std::clamp(from.y, bounds.y, bounds.y + bounds.h)
+        };
+        const float dx = closest.x - from.x;
+        const float dy = closest.y - from.y;
+        const float distance = dx * dx + dy * dy;
+        if (distance > bestDistance || (nearest && distance == bestDistance)) continue;
+
+        // Ignore the target door itself so this also works when it is closed.
+        const Vec2 target = center(bounds);
+        const bool obstructed = std::any_of(obstacles_.begin(), obstacles_.end(),
+            [&](const Obstacle& obstacle) {
+                return &obstacle != &door && solid(obstacle) &&
+                       hitsSegment(obstacle.bounds, from, target);
+            });
+        if (obstructed) continue;
+        nearest = i;
+        bestDistance = distance;
+    }
+    return nearest;
+}
+
 bool World::setDoorOpen(std::size_t id, bool open, const std::vector<Rect>& actors) {
     if (id >= obstacles_.size() || obstacles_[id].kind != Kind::Door) return false;
     auto& door = obstacles_[id];
