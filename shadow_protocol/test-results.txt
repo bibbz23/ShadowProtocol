@@ -1,0 +1,40 @@
+Internal ctest changing into directory: /tmp/shadow-lab9-world
+Test project /tmp/shadow-lab9-world
+    Start 1: shadow_world_tests
+1/1 Test #1: shadow_world_tests ...............   Passed    0.00 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.01 sec
+PASS: map dimensions
+PASS: player spawn
+PASS: guard spawn loaded
+PASS: player starts clear
+PASS: guard starts clear
+PASS: touching AABBs do not overlap
+PASS: overlapping AABBs detected
+PASS: world bounds
+PASS: large displacement cannot tunnel through wall
+PASS: left wall stops movement
+PASS: top wall stops movement
+PASS: bottom wall stops movement
+PASS: slides along wall
+PASS: crate blocks motion
+PASS: crate blocks sight
+PASS: wall blocks sight
+PASS: unobstructed sight
+PASS: closed door blocks sight
+PASS: closed door blocks motion
+PASS: door opens
+PASS: open door permits sight
+PASS: open door permits movement
+PASS: door cannot close on an actor
+PASS: door remains open after rejected close
+PASS: door closes when clear
+PASS: door reopens
+PASS: door reset
+PASS: invalid door id rejected
+PASS: missing file rejected
+PASS: invalid tile size rejected
+PASS: invalid starting body rejected
+31 checks passed.

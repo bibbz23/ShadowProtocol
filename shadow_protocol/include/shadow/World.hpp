@@ -1,0 +1,50 @@
+#pragma once
+
+#include <cstddef>
+#include <filesystem>
+#include <vector>
+
+namespace shadow {
+struct Vec2 { float x{}, y{}; };
+// Coordinates are top-left; dimensions must be positive.
+struct Rect { float x{}, y{}, w{}, h{}; };
+enum class Kind { Wall, Crate, Door };
+struct Obstacle { Rect bounds; Kind kind; bool open = false; };
+
+bool overlaps(Rect a, Rect b);
+
+class World {
+public:
+    // One tile per character; positions are in world pixels.
+    static World load(const std::filesystem::path& file, float tileSize = 32.f);
+    float width() const { return width_; }
+    float height() const { return height_; }
+    float tileSize() const { return tileSize_; }
+    Vec2 playerSpawn() const { return playerSpawn_; }
+    const std::vector<Vec2>& guardSpawns() const { return guardSpawns_; }
+    const std::vector<Obstacle>& obstacles() const { return obstacles_; }
+
+    // True for world bounds and solid objects. Touching edges is allowed.
+    bool blocked(Rect body) const;
+    // Move by a displacement in pixels, clipping on X then Y (wall sliding).
+    // A body must start at a valid, unobstructed location.
+    Rect move(Rect body, Vec2 displacement) const;
+    // Sight from center to center; closed doors, crates and walls block sight.
+    bool clearSight(Vec2 from, Vec2 to) const;
+    // ID is the index into obstacles(); door rules belong to mission code (P3).
+    // Supply all actor bodies when closing a door, to prevent trapping them.
+    bool setDoorOpen(std::size_t id, bool open, const std::vector<Rect>& actors = {});
+    void resetDoors(); // Call only as part of resetting the entire mission.
+
+private:
+    World() = default;
+    float width_{}, height_{}, tileSize_{};
+    Vec2 playerSpawn_{};
+    std::vector<Vec2> guardSpawns_;
+    std::vector<Obstacle> obstacles_;
+};
+
+// Turns a center-position spawn into an actor AABB.
+Rect centeredBody(Vec2 center, float width, float height);
+Vec2 center(Rect body);
+} // namespace shadow

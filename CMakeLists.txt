@@ -55,3 +55,8 @@ add_custom_target(copy_resources ALL COMMAND ${CMAKE_COMMAND}
     ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/resources
 )
 add_dependencies(ai_decision copy_resources)
+
+# Shadow Protocol - P1
+include(CTest)
+add_subdirectory(shadow_protocol)
+

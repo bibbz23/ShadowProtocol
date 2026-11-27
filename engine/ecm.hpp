@@ -3,7 +3,21 @@
 #include <SFML/Graphics.hpp>
 #include <memory>
 
-class Component; //forward declare
+class Entity; //forward declare
+
+class Component { 
+public:
+   Component() = delete;
+   bool is_for_deletion() const;
+   virtual void update(const float &dt) = 0;
+   virtual void render() = 0;
+   virtual ~Component();
+protected:
+   Entity *const _parent;
+   bool _for_deletion; // should be removed
+   explicit Component(Entity *const p);
+ 
+};
 
 class Entity {
 public:
@@ -69,18 +83,4 @@ struct EntityManager {
   std::vector<std::shared_ptr<Entity>> list;
   void update(const float &dt);
   void render();
-};
-
-class Component { 
-public:
-   Component() = delete;
-   bool is_for_deletion() const;
-   virtual void update(const float &dt) = 0;
-   virtual void render() = 0;
-   virtual ~Component();
-protected:
-   Entity *const _parent;
-   bool _for_deletion; // should be removed
-   explicit Component(Entity *const p);
- 
 };

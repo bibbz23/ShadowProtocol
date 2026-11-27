@@ -1,0 +1,9 @@
+
+/build/
+/build-world/
+/out/
+/.vs/
+/.idea/
+*.user
+.DS_Store
+

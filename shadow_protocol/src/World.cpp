@@ -1,0 +1,128 @@
+#include "shadow/World.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <stdexcept>
+#include <string>
+
+namespace shadow {
+namespace {
+bool solid(const Obstacle& o) { return o.kind != Kind::Door || !o.open; }
+bool valid(Rect r) {
+    return std::isfinite(r.x) && std::isfinite(r.y) && std::isfinite(r.w) &&
+           std::isfinite(r.h) && r.w > 0 && r.h > 0;
+}
+bool intervalOverlap(float a, float aEnd, float b, float bEnd) {
+    return a < bEnd && aEnd > b;
+}
+// Slab intersection: clip the parameter t of a finite line segment to the box.
+bool hitsSegment(Rect r, Vec2 a, Vec2 b) {
+    float low = 0.f, high = 1.f;
+    auto clip = [&](float origin, float delta, float minimum, float maximum) {
+        if (delta == 0.f) return origin >= minimum && origin <= maximum;
+        float t1 = (minimum - origin) / delta;
+        float t2 = (maximum - origin) / delta;
+        if (t1 > t2) std::swap(t1, t2);
+        low = std::max(low, t1);
+        high = std::min(high, t2);
+        return low <= high;
+    };
+    return clip(a.x, b.x - a.x, r.x, r.x + r.w) &&
+           clip(a.y, b.y - a.y, r.y, r.y + r.h);
+}
+} // namespace
+
+bool overlaps(Rect a, Rect b) {
+    return intervalOverlap(a.x, a.x + a.w, b.x, b.x + b.w) &&
+           intervalOverlap(a.y, a.y + a.h, b.y, b.y + b.h);
+}
+Rect centeredBody(Vec2 p, float w, float h) { return {p.x-w/2, p.y-h/2, w, h}; }
+Vec2 center(Rect r) { return {r.x+r.w/2, r.y+r.h/2}; }
+
+World World::load(const std::filesystem::path& file, float tileSize) {
+    if (!std::isfinite(tileSize) || tileSize <= 0) throw std::invalid_argument("Invalid tile size");
+    std::ifstream input(file);
+    if (!input) throw std::runtime_error("Cannot open level: " + file.string());
+    World world;
+    world.tileSize_ = tileSize;
+    std::string line;
+    std::size_t columns = 0, row = 0, players = 0;
+    while (std::getline(input, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (row == 0) columns = line.size();
+        if (columns == 0 || line.size() != columns)
+            throw std::runtime_error("Empty or uneven level row " + std::to_string(row + 1));
+        for (std::size_t col = 0; col < columns; ++col) {
+            Rect tile{static_cast<float>(col)*tileSize, static_cast<float>(row)*tileSize, tileSize, tileSize};
+            switch (line[col]) {
+            case '#': world.obstacles_.push_back({tile, Kind::Wall}); break;
+            case 'C': world.obstacles_.push_back({tile, Kind::Crate}); break;
+            case 'D': world.obstacles_.push_back({tile, Kind::Door}); break;
+            case 'P': world.playerSpawn_ = center(tile); ++players; break;
+            case 'G': world.guardSpawns_.push_back(center(tile)); break;
+            case '.': break;
+            default: throw std::runtime_error("Unknown level tile at row " + std::to_string(row + 1) + ", column " + std::to_string(col + 1));
+            }
+        }
+        ++row;
+    }
+    if (input.bad() || row == 0 || players != 1)
+        throw std::runtime_error("Level must contain exactly one player spawn and be readable");
+    world.width_ = static_cast<float>(columns)*tileSize;
+    world.height_ = static_cast<float>(row)*tileSize;
+    if (!std::isfinite(world.width_) || !std::isfinite(world.height_))
+        throw std::runtime_error("Level dimensions exceed supported range");
+    return world;
+}
+
+bool World::blocked(Rect b) const {
+    if (!valid(b) || b.x < 0 || b.y < 0 || b.x + b.w > width_ || b.y + b.h > height_) return true;
+    for (const auto& o : obstacles_) if (solid(o) && overlaps(b, o.bounds)) return true;
+    return false;
+}
+
+Rect World::move(Rect b, Vec2 d) const {
+    if (blocked(b) || !std::isfinite(d.x) || !std::isfinite(d.y))
+        throw std::invalid_argument("Invalid actor body or displacement");
+    // Clip against every obstacle crossed on each axis, not just the endpoint.
+    // Set the coordinate directly at the boundary to avoid accumulated rounding.
+    float targetX = std::clamp(b.x + d.x, 0.f, width_ - b.w);
+    for (const auto& o : obstacles_) {
+        if (!solid(o)) continue;
+        const Rect r = o.bounds;
+        if (!intervalOverlap(b.y, b.y + b.h, r.y, r.y + r.h)) continue;
+        if (d.x > 0 && b.x + b.w <= r.x) targetX = std::min(targetX, r.x - b.w);
+        if (d.x < 0 && b.x >= r.x + r.w) targetX = std::max(targetX, r.x + r.w);
+    }
+    b.x = targetX;
+    float targetY = std::clamp(b.y + d.y, 0.f, height_ - b.h);
+    for (const auto& o : obstacles_) {
+        if (!solid(o)) continue;
+        const Rect r = o.bounds;
+        if (!intervalOverlap(b.x, b.x + b.w, r.x, r.x + r.w)) continue;
+        if (d.y > 0 && b.y + b.h <= r.y) targetY = std::min(targetY, r.y - b.h);
+        if (d.y < 0 && b.y >= r.y + r.h) targetY = std::max(targetY, r.y + r.h);
+    }
+    b.y = targetY;
+    return b;
+}
+
+bool World::clearSight(Vec2 a, Vec2 b) const {
+    auto inside = [&](Vec2 p) { return p.x >= 0 && p.y >= 0 && p.x < width_ && p.y < height_; };
+    if (!inside(a) || !inside(b)) return false;
+    for (const auto& o : obstacles_) if (solid(o) && hitsSegment(o.bounds, a, b)) return false;
+    return true;
+}
+
+bool World::setDoorOpen(std::size_t id, bool open, const std::vector<Rect>& actors) {
+    if (id >= obstacles_.size() || obstacles_[id].kind != Kind::Door) return false;
+    auto& door = obstacles_[id];
+    if (!open) for (Rect b : actors) if (overlaps(b, door.bounds)) return false;
+    door.open = open;
+    return true;
+}
+void World::resetDoors() {
+    for (auto& o : obstacles_) if (o.kind == Kind::Door) o.open = false;
+}
+} // namespace shadow
