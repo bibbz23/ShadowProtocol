@@ -52,16 +52,16 @@ ctest --test-dir build --output-on-failure
 
 Alternatively use CMake Tools: CMake: Select a Kit, CMake: Configure, choose `shadow_protocol` as the launch target, then CMake: Build and CMake: Run Without Debugging. Do not choose the original `ai_decision` target for the new game. If the dependencies are missing, run `git submodule update --init --recursive`. If CMake reports an incompatible old minimum version, use CMake 3.31 instead of 4.x; do not randomly upgrade the pinned libraries. The exact runtime directory depends on your generator. The build copies `greybox.txt` beside the executable in `shadow_levels/` when linking; after map-only edits, pass the source map explicitly (e.g. `./build/bin/shadow_protocol shadow_protocol/levels/greybox.txt`).
 
-## 5. Check P1 in the running game
+## 5. Check movement and collision in the running game
 
-- WASD: move cyan player; arrow keys: move first guard placeholder to test shared collision.
-- E: toggle first door globally (test shortcut, not a keycard mechanic).
+- WASD moves the player. Hold Shift to sprint or Ctrl to crouch. Ctrl takes precedence when both are held. Arrow keys move the first guard placeholder.
+- Press E near the door to open or close it. The player must be within 24 world pixels of the door's bounds with a clear path to the door's centre. Holding E performs one interaction.
 - R: reset actors and close doors; Esc: exit using the lab's existing window loop.
 - Grey walls, brown crates and yellow closed door block movement. Green open door allows passage.
 - Guard becomes orange if its center-to-center line of sight to the player is unobstructed; red otherwise. This is NOT full guard detection or AI.
 - Try to close a door while an actor overlaps it; it should remain open. Try movement against each obstacle and along a wall; both actors should stop or slide correctly.
 
-The map is a text greybox, 20 x 11 tiles, 32 pixels each. `#` wall, `C` crate, `D` door, `.` floor, `P` player spawn, `G` guard spawn. Positions are world pixels; spawn positions are centers. Final maps, player movement mechanics, menus, mission objectives and AI are separate tasks. The new scene uses a 60 Hz fixed-step accumulator, not a verified 60 fps performance target.
+The map is a text greybox, 20 x 11 tiles, 32 pixels each. `#` wall, `C` crate, `D` door, `.` floor, `P` player spawn, `G` guard spawn. Positions are in world pixels and spawn positions are centres. The scene simulates movement at 60 Hz.
 
 ## 6. Publish your branch after testing
 

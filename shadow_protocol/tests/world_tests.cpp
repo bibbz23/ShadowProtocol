@@ -42,9 +42,14 @@ int main(int argc, char** argv) {
         check(!world.clearSight({280,144},{400,144}), "closed door blocks sight");
         std::size_t id = 0;
         while (id < world.obstacles().size() && world.obstacles()[id].kind != Kind::Door) ++id;
+        check(!world.nearbyDoor(world.playerSpawn(), 24.f), "spawn is outside interaction range");
+        check(!world.nearbyDoor({295,144}, 24.f), "door just beyond interaction range is ignored");
+        check(world.nearbyDoor({296,144}, 24.f) == id, "closed door at the interaction boundary is reachable");
+        check(!world.nearbyDoor({316,120}, 24.f), "adjacent wall blocks interaction with the door");
         Rect approach{270,134,20,20};
         check(world.move(approach,{200,0}).x == 300, "closed door blocks motion");
         check(world.setDoorOpen(id,true), "door opens");
+        check(world.nearbyDoor({336,144}, 24.f) == id, "open door remains an interaction target");
         check(world.clearSight({280,144},{400,144}), "open door permits sight");
         check(world.move(approach,{130,0}).x == 400, "open door permits movement");
         check(!world.setDoorOpen(id,false,{{326,134,20,20}}), "door cannot close on an actor");

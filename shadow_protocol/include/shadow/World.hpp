@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <vector>
 
 namespace shadow {
@@ -31,6 +32,8 @@ public:
     Rect move(Rect body, Vec2 displacement) const;
     // Sight from center to center; closed doors, crates and walls block sight.
     bool clearSight(Vec2 from, Vec2 to) const;
+    // Finds the nearest reachable door by distance from the point to its bounds.
+    std::optional<std::size_t> nearbyDoor(Vec2 from, float range) const;
     // ID is the index into obstacles(); door rules belong to mission code (P3).
     // Supply all actor bodies when closing a door, to prevent trapping them.
     bool setDoorOpen(std::size_t id, bool open, const std::vector<Rect>& actors = {});
