@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
         std::cout << "PASS: " << name << '\n';
     };
     try {
-        if (argc != 2) throw std::runtime_error("Provide greybox path");
+        if (argc != 2) throw std::runtime_error("Provide the P1 world test map path");
         World world = World::load(argv[1]);
         check(world.width() == 640 && world.height() == 352, "map dimensions");
         check(world.playerSpawn().x == 48 && world.playerSpawn().y == 48, "player spawn");

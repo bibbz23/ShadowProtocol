@@ -8,6 +8,4 @@ target_link_libraries(shadow_protocol PRIVATE shadow_world engine sfml-graphics 
 add_custom_command(TARGET shadow_protocol POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/levels" "$<TARGET_FILE_DIR:shadow_protocol>/shadow_levels"
     VERBATIM)
-add_executable(shadow_world_tests tests/world_tests.cpp)
-target_link_libraries(shadow_world_tests PRIVATE shadow_world)
-add_test(NAME shadow_world_tests COMMAND shadow_world_tests "${CMAKE_CURRENT_SOURCE_DIR}/levels/greybox.txt")
+add_subdirectory(tests)

@@ -59,6 +59,21 @@ World World::load(const std::filesystem::path& file, float tileSize) {
             case '#': world.obstacles_.push_back({tile, Kind::Wall}); break;
             case 'C': world.obstacles_.push_back({tile, Kind::Crate}); break;
             case 'D': world.obstacles_.push_back({tile, Kind::Door}); break;
+            case 'L':
+                world.lockedDoorSpawns_.push_back(world.obstacles_.size());
+                world.obstacles_.push_back({tile, Kind::Door, false, true});
+                break;
+            case 'K':
+            case 'V': {
+                const auto kind = line[col] == 'K' ? PickupKind::Keycard : PickupKind::Drive;
+                const float size = tileSize * 0.375f;
+                world.pickupSpawns_.push_back({centeredBody(center(tile), size, size), kind});
+                break;
+            }
+            case 'X':
+                if (world.extractionZone_) throw std::runtime_error("Level has multiple extraction zones");
+                world.extractionZone_ = tile;
+                break;
             case 'P': world.playerSpawn_ = center(tile); ++players; break;
             case 'G': world.guardSpawns_.push_back(center(tile)); break;
             case '.': break;
@@ -149,11 +164,15 @@ std::optional<std::size_t> World::nearbyDoor(Vec2 from, float range) const {
 bool World::setDoorOpen(std::size_t id, bool open, const std::vector<Rect>& actors) {
     if (id >= obstacles_.size() || obstacles_[id].kind != Kind::Door) return false;
     auto& door = obstacles_[id];
+    if (open && door.locked) return false;
     if (!open) for (Rect b : actors) if (overlaps(b, door.bounds)) return false;
     door.open = open;
     return true;
 }
+void World::unlockDoor(std::size_t id) { obstacles_[id].locked = false; }
+
 void World::resetDoors() {
     for (auto& o : obstacles_) if (o.kind == Kind::Door) o.open = false;
+    for (auto id : lockedDoorSpawns_) obstacles_[id].locked = true;
 }
 } // namespace shadow

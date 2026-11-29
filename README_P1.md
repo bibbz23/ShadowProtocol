@@ -36,7 +36,7 @@ Open the cloned root folder in VS Code. Install the recommended extensions. On W
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Debug --target shadow_protocol shadow_world_tests
+cmake --build build --config Debug --target shadow_protocol shadow_world_tests shadow_mission_tests
 ctest --test-dir build -C Debug --output-on-failure
 .\build\bin\Debug\shadow_protocol.exe
 ```
@@ -45,7 +45,7 @@ On macOS (compiler and platform dependencies permitting):
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build --target shadow_protocol shadow_world_tests
+cmake --build build --target shadow_protocol shadow_world_tests shadow_mission_tests
 ctest --test-dir build --output-on-failure
 ./build/bin/shadow_protocol
 ```
@@ -53,6 +53,8 @@ ctest --test-dir build --output-on-failure
 Alternatively use CMake Tools: CMake: Select a Kit, CMake: Configure, choose `shadow_protocol` as the launch target, then CMake: Build and CMake: Run Without Debugging. Do not choose the original `ai_decision` target for the new game. If the dependencies are missing, run `git submodule update --init --recursive`. If CMake reports an incompatible old minimum version, use CMake 3.31 instead of 4.x; do not randomly upgrade the pinned libraries. The exact runtime directory depends on your generator. The build copies `greybox.txt` beside the executable in `shadow_levels/` when linking; after map-only edits, pass the source map explicitly (e.g. `./build/bin/shadow_protocol shadow_protocol/levels/greybox.txt`).
 
 ## 5. Check movement and collision in the running game
+
+The default greybox now exercises P3. See [the P3 mission guide](README_P3.md) for that route. To reproduce the original world checks below, pass `shadow_protocol/tests/p1_world.txt` to the executable.
 
 - WASD moves the player. Hold Shift to sprint or Ctrl to crouch. Ctrl takes precedence when both are held. Arrow keys move the first guard placeholder.
 - Press E near the door to open or close it. The player must be within 24 world pixels of the door's bounds with a clear path to the door's centre. Holding E performs one interaction.
