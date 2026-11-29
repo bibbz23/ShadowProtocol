@@ -9,7 +9,7 @@ namespace shadow {
 struct Vec2 { float x{}, y{}; };
 // Coordinates are top-left; dimensions must be positive.
 struct Rect { float x{}, y{}, w{}, h{}; };
-enum class Kind { Wall, Crate, Door };
+enum class Kind { Wall, Crate, Door, Cabinet };
 struct Obstacle {
     Rect bounds;
     Kind kind;
@@ -18,6 +18,8 @@ struct Obstacle {
 };
 enum class PickupKind { Keycard, Drive };
 struct Pickup { Rect bounds; PickupKind kind; };
+struct Patrol { Vec2 facing; std::vector<Vec2> waypoints; };
+struct CameraPlacement { Vec2 position; Vec2 facing; };
 
 bool overlaps(Rect a, Rect b);
 
@@ -30,6 +32,9 @@ public:
     float tileSize() const { return tileSize_; }
     Vec2 playerSpawn() const { return playerSpawn_; }
     const std::vector<Vec2>& guardSpawns() const { return guardSpawns_; }
+    // When supplied, patrols match guardSpawns() in map reading order.
+    const std::vector<Patrol>& patrols() const { return patrols_; }
+    const std::vector<CameraPlacement>& cameras() const { return cameras_; }
     const std::vector<Obstacle>& obstacles() const { return obstacles_; }
     const std::vector<Pickup>& pickupSpawns() const { return pickupSpawns_; }
     const std::optional<Rect>& extractionZone() const { return extractionZone_; }
@@ -56,6 +61,8 @@ private:
     float width_{}, height_{}, tileSize_{};
     Vec2 playerSpawn_{};
     std::vector<Vec2> guardSpawns_;
+    std::vector<Patrol> patrols_;
+    std::vector<CameraPlacement> cameras_;
     std::vector<Obstacle> obstacles_;
     std::vector<std::size_t> lockedDoorSpawns_;
     std::vector<Pickup> pickupSpawns_;

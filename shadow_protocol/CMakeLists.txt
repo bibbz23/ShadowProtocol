@@ -3,9 +3,14 @@ add_subdirectory(src)
 add_executable(shadow_protocol main.cpp WorldScene.cpp)
 target_compile_features(shadow_protocol PRIVATE cxx_std_17)
 target_link_libraries(shadow_protocol PRIVATE shadow_world engine sfml-graphics sfml-window sfml-system)
-# Map is copied next to the executable after linking. Rebuild after source changes;
-# for map-only edits pass the source map path as a command-line argument.
-add_custom_command(TARGET shadow_protocol POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/levels" "$<TARGET_FILE_DIR:shadow_protocol>/shadow_levels"
+# Copy the maps on every game build so map-only edits are picked up.
+set(shadow_runtime_directory "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
+get_property(shadow_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if (shadow_multi_config)
+    string(APPEND shadow_runtime_directory "/$<CONFIG>")
+endif()
+add_custom_target(shadow_levels
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/levels" "${shadow_runtime_directory}/shadow_levels"
     VERBATIM)
+add_dependencies(shadow_protocol shadow_levels)
 add_subdirectory(tests)

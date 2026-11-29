@@ -2,6 +2,7 @@
 #include "renderer.hpp"
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 #include <utility>
 
 namespace {
@@ -29,6 +30,20 @@ void drawRect(sf::RenderWindow& window, shadow::Rect r, sf::Color colour) {
 WorldScene::WorldScene(std::filesystem::path levelPath,
                        std::optional<shadow::MissionRequirements> requirements)
     : levelPath_(std::move(levelPath)), requirements_(requirements) {}
+
+std::shared_ptr<WorldScene> WorldScene::selectLevel(std::string_view id,
+                                                   const std::filesystem::path& levelsDirectory) {
+    const auto* info = shadow::findLevel(id);
+    if (!info) throw std::invalid_argument("Unknown mission: " + std::string(id));
+
+    auto next = std::make_shared<WorldScene>(levelsDirectory / info->mapFile, info->requirements);
+    next->levelInfo_ = info;
+    next->load();
+    auto previous = GameSystem::get_active_scene();
+    if (previous) previous->unload();
+    GameSystem::set_active_scene(next);
+    return next;
+}
 
 void WorldScene::load() {
     mission_.emplace(shadow::World::load(levelPath_), requirements_);
@@ -132,7 +147,7 @@ void WorldScene::updateWindowTitle(sf::RenderWindow& window) {
     using shadow::MissionOutcome;
     using shadow::InteractionResult;
     const auto status = missionStatus();
-    std::string title = "Shadow Protocol";
+    std::string title = levelInfo_ ? levelInfo_->name : "Shadow Protocol";
     if (status.outcome == MissionOutcome::Completed) title += " - Mission complete";
     else if (status.outcome == MissionOutcome::Failed) title += " - Player caught";
     else if (status.paused) title += " - Paused";
@@ -145,6 +160,8 @@ void WorldScene::updateWindowTitle(sf::RenderWindow& window) {
         }
         if (lastInteraction_ == InteractionResult::KeycardRequired) title += " | Locked door: keycard required";
         if (lastInteraction_ == InteractionResult::DoorOccupied) title += " | Doorway occupied";
+        if (levelInfo_ == &shadow::levels.front() && !status.hasKeycard)
+            title += " | WASD move, Shift sprint, Ctrl crouch, E interact";
     }
     if (title != windowTitle_) {
         window.setTitle(title);
@@ -163,9 +180,23 @@ void WorldScene::render() {
     for (const auto& object : world().obstacles()) {
         sf::Color colour(85, 94, 110);
         if (object.kind == shadow::Kind::Crate) colour = sf::Color(145, 94, 50);
+        if (object.kind == shadow::Kind::Cabinet) colour = sf::Color(49, 67, 98);
         if (object.kind == shadow::Kind::Door) colour = object.open ? sf::Color(50, 110, 70) : sf::Color(240, 180, 55);
         if (object.locked) colour = sf::Color(170, 75, 105);
         drawRect(window, object.bounds, colour);
+        if (object.kind == shadow::Kind::Cabinet)
+            drawRect(window, {object.bounds.x + 5.f, object.bounds.y + 5.f, 8.f, 2.f}, sf::Color(91, 155, 209));
+    }
+    if (levelInfo_ == &shadow::levels.front()) {
+        for (const auto& patrol : world().patrols())
+            for (const auto waypoint : patrol.waypoints)
+                drawRect(window, shadow::centeredBody(waypoint, 5.f, 5.f), sf::Color(96, 64, 98));
+    }
+    for (const auto& camera : world().cameras()) {
+        drawRect(window, shadow::centeredBody(camera.position, 12.f, 12.f), sf::Color(179, 86, 148));
+        const shadow::Vec2 tip{camera.position.x + 8.f * camera.facing.x,
+                               camera.position.y + 8.f * camera.facing.y};
+        drawRect(window, shadow::centeredBody(tip, 5.f, 5.f), sf::Color(229, 151, 198));
     }
     for (const auto& pickup : mission_.value().remainingPickups())
         drawRect(window, pickup.bounds, pickup.kind == shadow::PickupKind::Keycard

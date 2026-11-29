@@ -3,12 +3,23 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace shadow {
 namespace {
 bool solid(const Obstacle& o) { return o.kind != Kind::Door || !o.open; }
+Vec2 facingDirection(char direction) {
+    switch (direction) {
+    case 'N': return {0, -1};
+    case 'E': return {1, 0};
+    case 'S': return {0, 1};
+    case 'W': return {-1, 0};
+    default: throw std::runtime_error("Level direction must be N, E, S or W");
+    }
+}
 bool valid(Rect r) {
     return std::isfinite(r.x) && std::isfinite(r.y) && std::isfinite(r.w) &&
            std::isfinite(r.h) && r.w > 0 && r.h > 0;
@@ -50,6 +61,7 @@ World World::load(const std::filesystem::path& file, float tileSize) {
     std::size_t columns = 0, row = 0, players = 0;
     while (std::getline(input, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty()) break; // Optional placement records follow the grid.
         if (row == 0) columns = line.size();
         if (columns == 0 || line.size() != columns)
             throw std::runtime_error("Empty or uneven level row " + std::to_string(row + 1));
@@ -58,6 +70,7 @@ World World::load(const std::filesystem::path& file, float tileSize) {
             switch (line[col]) {
             case '#': world.obstacles_.push_back({tile, Kind::Wall}); break;
             case 'C': world.obstacles_.push_back({tile, Kind::Crate}); break;
+            case 'S': world.obstacles_.push_back({tile, Kind::Cabinet}); break;
             case 'D': world.obstacles_.push_back({tile, Kind::Door}); break;
             case 'L':
                 world.lockedDoorSpawns_.push_back(world.obstacles_.size());
@@ -88,6 +101,36 @@ World World::load(const std::filesystem::path& file, float tileSize) {
     world.height_ = static_cast<float>(row)*tileSize;
     if (!std::isfinite(world.width_) || !std::isfinite(world.height_))
         throw std::runtime_error("Level dimensions exceed supported range");
+
+    while (std::getline(input, line)) {
+        std::istringstream record(line);
+        std::string kind;
+        if (!(record >> kind)) continue;
+        char direction;
+        if (!(record >> direction)) throw std::runtime_error("Missing placement direction");
+        const auto facing = facingDirection(direction);
+        auto readPoint = [&]() {
+            std::size_t x, y;
+            if (!(record >> x >> y) || x >= columns || y >= row)
+                throw std::runtime_error("Invalid placement coordinates");
+            return Vec2{(x + 0.5f) * tileSize, (y + 0.5f) * tileSize};
+        };
+        if (kind == "camera") {
+            const auto position = readPoint();
+            if (!(record >> std::ws).eof() || world.blocked(centeredBody(position, tileSize / 2, tileSize / 2)))
+                throw std::runtime_error("Camera must have one unobstructed position");
+            world.cameras_.push_back({position, facing});
+        } else if (kind == "patrol") {
+            Patrol patrol{facing, {readPoint()}};
+            while (!(record >> std::ws).eof()) patrol.waypoints.push_back(readPoint());
+            world.patrols_.push_back(std::move(patrol));
+        } else {
+            throw std::runtime_error("Unknown level placement: " + kind);
+        }
+    }
+    if (input.bad()) throw std::runtime_error("Cannot read level placements");
+    if (!world.patrols_.empty() && world.patrols_.size() != world.guardSpawns_.size())
+        throw std::runtime_error("Supply one patrol per guard, in spawn order");
     return world;
 }
 

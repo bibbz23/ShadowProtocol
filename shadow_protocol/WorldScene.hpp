@@ -1,6 +1,6 @@
 #pragma once
 #include "game_system.hpp"
-#include "shadow/Mission.hpp"
+#include "shadow/Levels.hpp"
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -14,6 +14,9 @@ public:
 
     explicit WorldScene(std::filesystem::path levelPath,
                         std::optional<shadow::MissionRequirements> requirements = std::nullopt);
+    static std::shared_ptr<WorldScene> selectLevel(std::string_view id,
+                                                  const std::filesystem::path& levelsDirectory);
+    const shadow::LevelInfo* levelInfo() const { return levelInfo_; }
     void load() override;
     void update(const float& dt) override;
     void render() override;
@@ -37,6 +40,7 @@ private:
     void step(float dt);
     void updateWindowTitle(sf::RenderWindow& window);
     std::filesystem::path levelPath_;
+    const shadow::LevelInfo* levelInfo_ = nullptr;
     std::optional<shadow::MissionRequirements> requirements_;
     std::optional<shadow::Mission> mission_;
     shadow::Rect player_{};
