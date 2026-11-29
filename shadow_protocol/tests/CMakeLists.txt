@@ -13,3 +13,13 @@ add_executable(shadow_mission_tests mission_tests.cpp)
 target_link_libraries(shadow_mission_tests PRIVATE shadow_world)
 add_test(NAME shadow_mission_tests COMMAND shadow_mission_tests
     "${CMAKE_CURRENT_SOURCE_DIR}/../levels/greybox.txt" "${CMAKE_CURRENT_SOURCE_DIR}/p1_world.txt")
+
+add_executable(shadow_level_tests level_tests.cpp)
+target_link_libraries(shadow_level_tests PRIVATE shadow_world)
+add_test(NAME shadow_level_tests COMMAND shadow_level_tests "${CMAKE_CURRENT_SOURCE_DIR}/../levels")
+
+if (TARGET engine)
+    add_executable(shadow_scene_tests scene_tests.cpp ../WorldScene.cpp)
+    target_link_libraries(shadow_scene_tests PRIVATE shadow_world engine sfml-graphics sfml-window sfml-system)
+    add_test(NAME shadow_scene_tests COMMAND shadow_scene_tests "${CMAKE_CURRENT_SOURCE_DIR}/../levels")
+endif()
