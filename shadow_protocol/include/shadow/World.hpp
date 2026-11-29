@@ -10,7 +10,14 @@ struct Vec2 { float x{}, y{}; };
 // Coordinates are top-left; dimensions must be positive.
 struct Rect { float x{}, y{}, w{}, h{}; };
 enum class Kind { Wall, Crate, Door };
-struct Obstacle { Rect bounds; Kind kind; bool open = false; };
+struct Obstacle {
+    Rect bounds;
+    Kind kind;
+    bool open = false;
+    bool locked = false;
+};
+enum class PickupKind { Keycard, Drive };
+struct Pickup { Rect bounds; PickupKind kind; };
 
 bool overlaps(Rect a, Rect b);
 
@@ -24,6 +31,8 @@ public:
     Vec2 playerSpawn() const { return playerSpawn_; }
     const std::vector<Vec2>& guardSpawns() const { return guardSpawns_; }
     const std::vector<Obstacle>& obstacles() const { return obstacles_; }
+    const std::vector<Pickup>& pickupSpawns() const { return pickupSpawns_; }
+    const std::optional<Rect>& extractionZone() const { return extractionZone_; }
 
     // True for world bounds and solid objects. Touching edges is allowed.
     bool blocked(Rect body) const;
@@ -34,17 +43,23 @@ public:
     bool clearSight(Vec2 from, Vec2 to) const;
     // Finds the nearest reachable door by distance from the point to its bounds.
     std::optional<std::size_t> nearbyDoor(Vec2 from, float range) const;
-    // ID is the index into obstacles(); door rules belong to mission code (P3).
+    // ID is the index into obstacles(). Locked doors reject open requests.
     // Supply all actor bodies when closing a door, to prevent trapping them.
     bool setDoorOpen(std::size_t id, bool open, const std::vector<Rect>& actors = {});
     void resetDoors(); // Call only as part of resetting the entire mission.
 
 private:
+    friend class Mission;
+    void unlockDoor(std::size_t id);
+
     World() = default;
     float width_{}, height_{}, tileSize_{};
     Vec2 playerSpawn_{};
     std::vector<Vec2> guardSpawns_;
     std::vector<Obstacle> obstacles_;
+    std::vector<std::size_t> lockedDoorSpawns_;
+    std::vector<Pickup> pickupSpawns_;
+    std::optional<Rect> extractionZone_;
 };
 
 // Turns a center-position spawn into an actor AABB.

@@ -11,7 +11,6 @@ constexpr float walkSpeed = 150.f;
 constexpr float sprintSpeed = 240.f;
 constexpr float crouchSpeed = 75.f;
 constexpr float guardSpeed = 150.f;
-constexpr float interactionRange = 24.f;
 using Key = sf::Keyboard;
 shadow::Vec2 movement(Key::Key left, Key::Key right, Key::Key up, Key::Key down, float distance) {
     float x = float(Key::isKeyPressed(right)) - float(Key::isKeyPressed(left));
@@ -27,13 +26,16 @@ void drawRect(sf::RenderWindow& window, shadow::Rect r, sf::Color colour) {
     window.draw(shape);
 }
 }
-WorldScene::WorldScene(std::filesystem::path levelPath) : levelPath_(std::move(levelPath)) {}
+WorldScene::WorldScene(std::filesystem::path levelPath,
+                       std::optional<shadow::MissionRequirements> requirements)
+    : levelPath_(std::move(levelPath)), requirements_(requirements) {}
+
 void WorldScene::load() {
-    world_ = shadow::World::load(levelPath_);
+    mission_.emplace(shadow::World::load(levelPath_), requirements_);
     resetActors();
 }
+
 void WorldScene::resetActors() {
-    world().resetDoors();
     player_ = shadow::centeredBody(world().playerSpawn(), actorSize, actorSize);
     playerMode_ = PlayerMode::Walk;
     guards_.clear();
@@ -41,14 +43,27 @@ void WorldScene::resetActors() {
         guards_.push_back(shadow::centeredBody(spawn, actorSize, actorSize));
     accumulator_ = 0.f;
 }
-void WorldScene::interactWithDoor() {
-    const auto door = world().nearbyDoor(shadow::center(player_), interactionRange);
-    if (!door) return;
 
-    auto actors = guards_;
-    actors.push_back(player_);
-    world().setDoorOpen(*door, !world().obstacles()[*door].open, actors);
+void WorldScene::restartMission() {
+    mission_.value().reset();
+    resetActors();
+    lastInteraction_ = shadow::InteractionResult::None;
+    if (resetEnemies_) resetEnemies_();
 }
+
+void WorldScene::setMissionPaused(bool paused) {
+    if (missionStatus().paused != paused) {
+        mission_.value().setPaused(paused);
+        accumulator_ = 0.f;
+    }
+}
+
+void WorldScene::reportPlayerCaught() { mission_.value().reportPlayerCaught(); }
+
+void WorldScene::setEnemyResetCallback(std::function<void()> callback) {
+    resetEnemies_ = std::move(callback);
+}
+
 void WorldScene::step(float dt) {
     const bool crouch = Key::isKeyPressed(Key::LControl) || Key::isKeyPressed(Key::RControl);
     const bool sprint = Key::isKeyPressed(Key::LShift) || Key::isKeyPressed(Key::RShift);
@@ -72,34 +87,89 @@ void WorldScene::update(const float& dt) {
     if (!window.hasFocus()) {
         accumulator_ = 0.f;
         // A key already held on refocus must be released before it can trigger an action.
-        interactHeld_ = resetHeld_ = true;
+        interactHeld_ = resetHeld_ = pauseHeld_ = true;
         return;
     }
     const bool interact = Key::isKeyPressed(Key::E);
     const bool reset = Key::isKeyPressed(Key::R);
-    if (reset && !resetHeld_) resetActors();
-    else if (interact && !interactHeld_) interactWithDoor();
+    const bool pause = Key::isKeyPressed(Key::P);
+    const bool interactPressed = interact && !interactHeld_;
+    const bool resetPressed = reset && !resetHeld_;
+    const bool pausePressed = pause && !pauseHeld_;
     interactHeld_ = interact;
     resetHeld_ = reset;
+    pauseHeld_ = pause;
+
+    if (resetPressed) {
+        restartMission();
+        return;
+    }
+    if (pausePressed) {
+        setMissionPaused(!missionStatus().paused);
+        return;
+    }
+    auto& mission = mission_.value();
+    if (!mission.isRunning()) return;
+    if (interactPressed) lastInteraction_ = mission.interact(player_, guards_);
+    // The mission clock counts active frame time, including time dropped by the simulation cap.
+    mission.advanceTime(dt);
     // Lab 9 supplies elapsed time; keep collision simulation on a fixed step.
     accumulator_ += std::clamp(dt, 0.f, 0.25f);
-    while (accumulator_ >= stepTime) {
+    while (accumulator_ >= stepTime && mission.isRunning()) {
         step(stepTime);
         accumulator_ -= stepTime;
+        mission.checkExtraction(player_);
     }
-    Scene::update(dt);
+    // Stop this frame as well if an enemy entity reports a catch during its update.
+    for (const auto& entity : get_entities()) {
+        if (!mission.isRunning()) break;
+        entity->update(dt);
+    }
+}
+
+void WorldScene::updateWindowTitle(sf::RenderWindow& window) {
+    using shadow::MissionObjective;
+    using shadow::MissionOutcome;
+    using shadow::InteractionResult;
+    const auto status = missionStatus();
+    std::string title = "Shadow Protocol";
+    if (status.outcome == MissionOutcome::Completed) title += " - Mission complete";
+    else if (status.outcome == MissionOutcome::Failed) title += " - Player caught";
+    else if (status.paused) title += " - Paused";
+    else {
+        switch (status.objective) {
+        case MissionObjective::CollectKeycard: title += " - Collect the keycard"; break;
+        case MissionObjective::CollectDrive: title += " - Collect the encrypted drive"; break;
+        case MissionObjective::ReachExtraction: title += " - Reach extraction"; break;
+        case MissionObjective::None: break;
+        }
+        if (lastInteraction_ == InteractionResult::KeycardRequired) title += " | Locked door: keycard required";
+        if (lastInteraction_ == InteractionResult::DoorOccupied) title += " | Doorway occupied";
+    }
+    if (title != windowTitle_) {
+        window.setTitle(title);
+        windowTitle_ = std::move(title);
+    }
 }
 void WorldScene::render() {
     auto& window = Renderer::get_window();
+    updateWindowTitle(window);
     // Use the engine's window; preserve the logical level coordinates at any test window size.
     window.setView(sf::View(sf::FloatRect(0.f, 0.f, world().width(), world().height())));
     drawRect(window, {0, 0, world().width(), world().height()}, sf::Color(24, 29, 38));
+    if (const auto& zone = world().extractionZone())
+        drawRect(window, *zone, missionStatus().extractionAvailable
+            ? sf::Color(70, 200, 95) : sf::Color(65, 85, 65));
     for (const auto& object : world().obstacles()) {
         sf::Color colour(85, 94, 110);
         if (object.kind == shadow::Kind::Crate) colour = sf::Color(145, 94, 50);
         if (object.kind == shadow::Kind::Door) colour = object.open ? sf::Color(50, 110, 70) : sf::Color(240, 180, 55);
+        if (object.locked) colour = sf::Color(170, 75, 105);
         drawRect(window, object.bounds, colour);
     }
+    for (const auto& pickup : mission_.value().remainingPickups())
+        drawRect(window, pickup.bounds, pickup.kind == shadow::PickupKind::Keycard
+            ? sf::Color(250, 210, 80) : sf::Color(175, 110, 235));
     for (auto guard : guards_) {
         // Orange means clear line of sight (no angle/distance check yet).
         bool clear = world().clearSight(shadow::center(guard), shadow::center(player_));
@@ -113,6 +183,9 @@ void WorldScene::render() {
 }
 void WorldScene::unload() {
     guards_.clear();
-    world_.reset();
+    mission_.reset();
+    resetEnemies_ = {};
+    windowTitle_.clear();
+    lastInteraction_ = shadow::InteractionResult::None;
     Scene::unload();
 }
