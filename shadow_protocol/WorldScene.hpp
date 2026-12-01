@@ -1,6 +1,7 @@
 #pragma once
 #include "game_system.hpp"
 #include "shadow/Levels.hpp"
+#include "shadow/PlayerFeedback.hpp"
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -10,10 +11,14 @@
 // The game scene uses the practical engine's update and rendering loop.
 class WorldScene : public Scene {
 public:
-    enum class PlayerMode { Walk, Sprint, Crouch };
+    using PlayerMode = shadow::MovementMode;
+    enum class FeedbackEvent { DistractionThrown, DistractionLanded, ThrowOnCooldown, NoiseGenerated, KeycardCollected,
+                               DriveCollected, KeycardRequired, DoorOccupied };
+    using FeedbackCallback = std::function<void(FeedbackEvent, const shadow::NoiseEvent*)>;
 
     explicit WorldScene(std::filesystem::path levelPath,
-                        std::optional<shadow::MissionRequirements> requirements = std::nullopt);
+                        std::optional<shadow::MissionRequirements> requirements = std::nullopt,
+                        shadow::EmitterSettings emitterSettings = {});
     static std::shared_ptr<WorldScene> selectLevel(std::string_view id,
                                                   const std::filesystem::path& levelsDirectory);
     const shadow::LevelInfo* levelInfo() const { return levelInfo_; }
@@ -29,6 +34,11 @@ public:
     const std::vector<shadow::Rect>& guardBodies() const { return guards_; }
     shadow::MissionStatus missionStatus() const { return mission_.value().status(); }
     shadow::InteractionResult lastInteraction() const { return lastInteraction_; }
+    shadow::ThrowResult throwDistraction(shadow::Vec2 aim);
+    const shadow::PlayerFeedback& playerFeedback() const { return feedback_; }
+    // Callbacks observe events during the update. Copy event data that needs to outlive the call.
+    void setNoiseCallback(std::function<void(const shadow::NoiseEvent&)> callback);
+    void setFeedbackCallback(FeedbackCallback callback);
     void setMissionPaused(bool paused);
     void restartMission();
     void reportPlayerCaught();
@@ -38,6 +48,8 @@ public:
 private:
     void resetActors();
     void step(float dt);
+    void interact();
+    void publishNoise();
     void updateWindowTitle(sf::RenderWindow& window);
     std::filesystem::path levelPath_;
     const shadow::LevelInfo* levelInfo_ = nullptr;
@@ -47,8 +59,14 @@ private:
     PlayerMode playerMode_ = PlayerMode::Walk;
     std::vector<shadow::Rect> guards_;
     std::function<void()> resetEnemies_;
+    shadow::PlayerFeedback feedback_;
+    std::function<void(const shadow::NoiseEvent&)> noiseCallback_;
+    FeedbackCallback feedbackCallback_;
+    std::uint64_t lastNoiseId_ = 0;
+    float interactionTime_ = 0.f;
+    bool cooldownDenied_ = false;
     shadow::InteractionResult lastInteraction_ = shadow::InteractionResult::None;
     std::string windowTitle_;
     float accumulator_ = 0.f;
-    bool interactHeld_ = false, resetHeld_ = false, pauseHeld_ = false;
+    bool interactHeld_ = false, resetHeld_ = false, pauseHeld_ = false, throwHeld_ = false;
 };

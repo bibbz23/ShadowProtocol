@@ -44,6 +44,8 @@ public:
     // Move by a displacement in pixels, clipping on X then Y (wall sliding).
     // A body must start at a valid, unobstructed location.
     Rect move(Rect body, Vec2 displacement) const;
+    // Sweep straight toward the target centre, stopping at the first solid or world edge.
+    Vec2 clipTravel(Rect body, Vec2 target) const;
     // Sight from center to center; closed doors, crates and walls block sight.
     bool clearSight(Vec2 from, Vec2 to) const;
     // Finds the nearest reachable door by distance from the point to its bounds.

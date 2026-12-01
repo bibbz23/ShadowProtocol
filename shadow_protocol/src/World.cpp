@@ -28,7 +28,7 @@ bool intervalOverlap(float a, float aEnd, float b, float bEnd) {
     return a < bEnd && aEnd > b;
 }
 // Slab intersection: clip the parameter t of a finite line segment to the box.
-bool hitsSegment(Rect r, Vec2 a, Vec2 b) {
+std::optional<float> segmentEntry(Rect r, Vec2 a, Vec2 b) {
     float low = 0.f, high = 1.f;
     auto clip = [&](float origin, float delta, float minimum, float maximum) {
         if (delta == 0.f) return origin >= minimum && origin <= maximum;
@@ -39,9 +39,11 @@ bool hitsSegment(Rect r, Vec2 a, Vec2 b) {
         high = std::min(high, t2);
         return low <= high;
     };
-    return clip(a.x, b.x - a.x, r.x, r.x + r.w) &&
-           clip(a.y, b.y - a.y, r.y, r.y + r.h);
+    if (!clip(a.x, b.x - a.x, r.x, r.x + r.w) ||
+        !clip(a.y, b.y - a.y, r.y, r.y + r.h)) return std::nullopt;
+    return low;
 }
+bool hitsSegment(Rect r, Vec2 a, Vec2 b) { return segmentEntry(r, a, b).has_value(); }
 } // namespace
 
 bool overlaps(Rect a, Rect b) {
@@ -164,6 +166,28 @@ Rect World::move(Rect b, Vec2 d) const {
     }
     b.y = targetY;
     return b;
+}
+
+Vec2 World::clipTravel(Rect body, Vec2 target) const {
+    const auto from = center(body);
+    const float dx = target.x - from.x, dy = target.y - from.y;
+    const float distance = std::hypot(dx, dy);
+    if (!std::isfinite(distance) || distance == 0.f || blocked(body)) return from;
+    const float halfWidth = body.w / 2.f, halfHeight = body.h / 2.f;
+    float limit = 1.f;
+    if (dx > 0.f) limit = std::min(limit, (width_ - halfWidth - from.x) / dx);
+    if (dx < 0.f) limit = std::min(limit, (halfWidth - from.x) / dx);
+    if (dy > 0.f) limit = std::min(limit, (height_ - halfHeight - from.y) / dy);
+    if (dy < 0.f) limit = std::min(limit, (halfHeight - from.y) / dy);
+    for (const auto& obstacle : obstacles_) {
+        if (!solid(obstacle)) continue;
+        const auto r = obstacle.bounds;
+        // Expand solids by the projectile half-size to sweep its full footprint.
+        const Rect expanded{r.x - halfWidth, r.y - halfHeight, r.w + body.w, r.h + body.h};
+        if (const auto entry = segmentEntry(expanded, from, target)) limit = std::min(limit, *entry);
+    }
+    if (limit < 1.f) limit = std::max(0.f, limit - 0.01f / distance);
+    return {from.x + dx * limit, from.y + dy * limit};
 }
 
 bool World::clearSight(Vec2 a, Vec2 b) const {

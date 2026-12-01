@@ -23,3 +23,7 @@ if (TARGET engine)
     target_link_libraries(shadow_scene_tests PRIVATE shadow_world engine sfml-graphics sfml-window sfml-system)
     add_test(NAME shadow_scene_tests COMMAND shadow_scene_tests "${CMAKE_CURRENT_SOURCE_DIR}/../levels")
 endif()
+
+add_executable(shadow_feedback_tests feedback_tests.cpp)
+target_link_libraries(shadow_feedback_tests PRIVATE shadow_world)
+add_test(NAME shadow_feedback_tests COMMAND shadow_feedback_tests "${CMAKE_CURRENT_SOURCE_DIR}/../levels")

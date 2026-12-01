@@ -10,7 +10,21 @@ int main(int argc, char** argv) {
         if (loading->guardBodies().size() != 1 || !loading->levelInfo() ||
             loading->missionStatus().objective != shadow::MissionObjective::CollectKeycard)
             throw std::runtime_error("Loading Bay initial state");
+        const auto aim = shadow::Vec2{200.f, 80.f};
+        int throws = 0;
+        loading->setFeedbackCallback([&](WorldScene::FeedbackEvent event, const shadow::NoiseEvent*) {
+            if (event == WorldScene::FeedbackEvent::DistractionThrown) ++throws;
+        });
+        if (loading->throwDistraction(aim) != shadow::ThrowResult::Thrown || throws != 1)
+            throw std::runtime_error("Scene throw and feedback callback");
+        loading->restartMission();
+        if (loading->playerFeedback().projectile() || loading->playerFeedback().cooldownRemaining() != 0.f)
+            throw std::runtime_error("Restart clears in-flight emitter and cooldown");
+        loading->throwDistraction(aim);
         loading->setMissionPaused(true);
+        if (loading->throwDistraction(aim) != shadow::ThrowResult::Ignored ||
+            loading->playerFeedback().cooldownRemaining() != 8.f)
+            throw std::runtime_error("Paused scene preserves cooldown and ignores throw");
         try {
             WorldScene::selectLevel("server-wing", std::filesystem::path(argv[1]) / "missing");
             throw std::logic_error("Missing map unexpectedly loaded");
@@ -20,6 +34,9 @@ int main(int argc, char** argv) {
         }
 
         auto server = WorldScene::selectLevel("server-wing", argv[1]);
+        if (loading->playerFeedback().projectile() || server->playerFeedback().projectile() ||
+            server->playerFeedback().cooldownRemaining() != 0.f || !server->playerFeedback().noiseEvents().empty())
+            throw std::runtime_error("Changing levels clears emitter and feedback state");
         const auto status = server->missionStatus();
         if (GameSystem::get_active_scene() != server || server->guardBodies().size() != 3 ||
             !server->levelInfo()->requirements.drive || status.paused || status.hasKeycard ||
