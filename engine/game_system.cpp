@@ -8,9 +8,11 @@ bool GameSystem::_physics_enabled;
 
 void GameSystem::start(unsigned int width, unsigned int height, 
                       const std::string& name, const float &time_step, 
-                      bool physics_enabled){
+                      bool physics_enabled, bool escape_closes, unsigned int style){
   _physics_enabled = physics_enabled;
-  sf::RenderWindow window(sf::VideoMode({width, height}), name);    
+  sf::RenderWindow window(sf::VideoMode({width, height}), name, style);
+  window.setFramerateLimit(static_cast<unsigned>(1.f/time_step + .5f));
+  window.setKeyRepeatEnabled(false);    
   Renderer::initialise(window);   
   _init();
   sf::Event event;
@@ -23,16 +25,19 @@ void GameSystem::start(unsigned int width, unsigned int height,
         clean();
         return;
       }
+      auto scene = _active_scene;
+      if(scene) scene->handleEvent(event);
     }
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Escape)) {
+    if (escape_closes && sf::Keyboard::isKeyPressed(sf::Keyboard::Escape)) {
       window.close();
+      break;
     }
+    if(!window.isOpen()) break;
     window.clear();
     _update(dt);
+    if(!window.isOpen()) break;
     _render();
-    sf::sleep(sf::seconds(time_step));
-    //Wait for Vsync
-    window.display();           
+    if(window.isOpen()) window.display();           
   }
   window.close();
   clean();
@@ -47,11 +52,12 @@ void GameSystem::_init() {
 }
 
 void GameSystem::clean(){
-  _active_scene->unload();
+  if(_active_scene) _active_scene->unload();
 }
 
 void GameSystem::_update(const float &dt){
-  _active_scene->update(dt);
+  auto scene = _active_scene; // Keep it alive if update switches scenes.
+  if(scene) scene->update(dt);
   if(_physics_enabled)
     Physics::update(Physics::time_step);
   Renderer::update(dt);

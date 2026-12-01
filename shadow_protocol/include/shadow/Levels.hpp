@@ -15,7 +15,7 @@ struct LevelInfo {
 
 inline constexpr std::array<LevelInfo, 2> levels{{
     {"loading-bay", "Loading Bay", "loading_bay.txt", {true, false},
-     "Use cover to reach the keycard, unlock the loading gate and extract. WASD move, Shift sprint, Ctrl crouch, E interact, right-click throw."},
+     "Use cover to reach the keycard, unlock the loading gate and extract. WASD move, Shift sprint, C crouch, E interact, right-click throw."},
     {"server-wing", "Server Wing", "server_wing.txt", {true, true},
      "Find the keycard, enter the secure wing, recover the encrypted drive and return to extraction. Right-click to throw a distraction."}
 }};

@@ -2,6 +2,8 @@
 #include "game_system.hpp"
 #include "shadow/Levels.hpp"
 #include "shadow/PlayerFeedback.hpp"
+#include "shadow/Security.hpp"
+#include "Controls.hpp"
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -26,6 +28,9 @@ public:
     void update(const float& dt) override;
     void render() override;
     void unload() override;
+    void configurePresentation(std::shared_ptr<Controls> controls, const std::filesystem::path& fontPath, std::function<void()> returnToMenu);
+    float alertLevel() const { return security_.alert(); }
+    void handleEvent(const sf::Event& event) override;
 
     shadow::World& world() { return mission_.value().world(); }
     const shadow::Rect& playerBody() const { return player_; }
@@ -51,6 +56,13 @@ private:
     void interact();
     void publishNoise();
     void updateWindowTitle(sf::RenderWindow& window);
+    void drawHud(sf::RenderWindow& window);
+    shadow::Security security_;
+    std::shared_ptr<Controls> controls_ = std::make_shared<Controls>();
+    sf::Font font_;
+    bool fontLoaded_ = false;
+    std::function<void()> returnToMenu_;
+    shadow::Vec2 aimDirection_{1,0};
     std::filesystem::path levelPath_;
     const shadow::LevelInfo* levelInfo_ = nullptr;
     std::optional<shadow::MissionRequirements> requirements_;

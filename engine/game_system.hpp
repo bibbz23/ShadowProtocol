@@ -10,7 +10,8 @@ class GameSystem{
 public:
     static void start(unsigned int width, unsigned int height, 
                       const std::string& name, const float& time_step,
-                      bool physics_enabled = false);
+                      bool physics_enabled = false, bool escape_closes = true,
+                      unsigned int style = sf::Style::Default);
     static void clean();
     static void reset();
     static void set_active_scene(const std::shared_ptr<Scene>& act_sc);
@@ -32,6 +33,7 @@ public:
   virtual void update(const float &dt);
   virtual void render();
   virtual void load() = 0;
+  virtual void handleEvent(const sf::Event&) {}
   virtual void unload();
 
   const std::shared_ptr<Entity> &make_entity();
