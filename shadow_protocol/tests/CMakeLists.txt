@@ -27,3 +27,7 @@ endif()
 add_executable(shadow_feedback_tests feedback_tests.cpp)
 target_link_libraries(shadow_feedback_tests PRIVATE shadow_world)
 add_test(NAME shadow_feedback_tests COMMAND shadow_feedback_tests "${CMAKE_CURRENT_SOURCE_DIR}/../levels")
+
+add_executable(shadow_security_tests security_tests.cpp)
+target_link_libraries(shadow_security_tests PRIVATE shadow_world)
+add_test(NAME shadow_security_tests COMMAND shadow_security_tests "${CMAKE_CURRENT_SOURCE_DIR}/../levels")

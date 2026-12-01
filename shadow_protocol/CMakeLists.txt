@@ -11,6 +11,8 @@ if (shadow_multi_config)
 endif()
 add_custom_target(shadow_levels
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/levels" "${shadow_runtime_directory}/shadow_levels"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${shadow_runtime_directory}/shadow_assets"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/resources/fonts/RobotoMono-Regular.ttf" "${shadow_runtime_directory}/shadow_assets/RobotoMono-Regular.ttf"
     VERBATIM)
 add_dependencies(shadow_protocol shadow_levels)
 add_subdirectory(tests)

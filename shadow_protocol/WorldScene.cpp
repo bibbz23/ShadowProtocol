@@ -4,6 +4,8 @@
 #include <cmath>
 #include <stdexcept>
 #include <utility>
+#include <iomanip>
+#include <sstream>
 
 namespace {
 constexpr float stepTime = 1.f / 60.f;
@@ -11,13 +13,13 @@ constexpr float actorSize = 20.f;
 constexpr float walkSpeed = 150.f;
 constexpr float sprintSpeed = 240.f;
 constexpr float crouchSpeed = 75.f;
-constexpr float guardSpeed = 150.f;
+
 using Key = sf::Keyboard;
-shadow::Vec2 movement(Key::Key left, Key::Key right, Key::Key up, Key::Key down, float distance) {
-    float x = float(Key::isKeyPressed(right)) - float(Key::isKeyPressed(left));
-    float y = float(Key::isKeyPressed(down)) - float(Key::isKeyPressed(up));
-    float length = std::sqrt(x*x + y*y);
-    if (length > 0.f) { x /= length; y /= length; }
+shadow::Vec2 movement(const Controls& controls, float distance) {
+    float x = float(controls.down(Controls::Right)) - float(controls.down(Controls::Left)) + Controls::axis(sf::Joystick::X);
+    float y = float(controls.down(Controls::Down)) - float(controls.down(Controls::Up)) + Controls::axis(sf::Joystick::Y);
+    float length = std::hypot(x,y);
+    if (length > 1.f) { x /= length; y /= length; }
     return {x * distance, y * distance};
 }
 void drawRect(sf::RenderWindow& window, shadow::Rect r, sf::Color colour) {
@@ -26,8 +28,24 @@ void drawRect(sf::RenderWindow& window, shadow::Rect r, sf::Color colour) {
     shape.setFillColor(colour);
     window.draw(shape);
 }
-sf::View worldView(const shadow::World& world) {
-    return sf::View(sf::FloatRect(0.f, 0.f, world.width(), world.height()));
+sf::View worldView(const shadow::World& world, sf::Vector2u size) {
+    sf::View view(sf::FloatRect(0.f, 0.f, world.width(), world.height()));
+    const float aspect=world.width()/world.height();
+    const float screen=static_cast<float>(std::max(1u,size.x))/std::max(1u,size.y);
+    const float w=std::min(1.f,aspect*.80f/screen);
+    const float h=std::min(.80f,screen/aspect);
+    view.setViewport({(1.f-w)/2.f,(.80f-h)/2.f,w,h});
+    return view;
+}
+void drawCone(sf::RenderWindow& window,const shadow::World& world,shadow::Vec2 pos,shadow::Vec2 facing,float range,float halfAngle,sf::Color colour) {
+    sf::VertexArray fan(sf::TriangleFan,25);fan[0]=sf::Vertex({pos.x,pos.y},colour);
+    const float angle=std::atan2(facing.y,facing.x);
+    for(unsigned i=1;i<25;++i) {
+        const float a=angle-halfAngle+2.f*halfAngle*(i-1)/23.f;
+        const auto end=world.clipTravel(shadow::centeredBody(pos,.1f,.1f),{pos.x+range*std::cos(a),pos.y+range*std::sin(a)});
+        fan[i]=sf::Vertex({end.x,end.y},colour);
+    }
+    window.draw(fan);
 }
 void drawRing(sf::RenderWindow& window, shadow::Vec2 point, float radius, sf::Color colour) {
     sf::CircleShape ring(radius, 48);
@@ -69,6 +87,8 @@ void WorldScene::resetActors() {
     guards_.clear();
     for (auto spawn : world().guardSpawns())
         guards_.push_back(shadow::centeredBody(spawn, actorSize, actorSize));
+    security_.reset(world());
+    aimDirection_ = {1,0};
     accumulator_ = 0.f;
     feedback_.reset();
     interactionTime_ = 0.f;
@@ -133,6 +153,7 @@ void WorldScene::publishNoise() {
     for (const auto& event : feedback_.noiseEvents()) {
         if (event.id <= lastNoiseId_) continue;
         lastNoiseId_ = event.id;
+        security_.hear(event, guards_);
         if (noiseCallback_) noiseCallback_(event);
         if (feedbackCallback_) {
             feedbackCallback_(FeedbackEvent::NoiseGenerated, &event);
@@ -143,8 +164,8 @@ void WorldScene::publishNoise() {
 }
 
 void WorldScene::step(float dt) {
-    const bool crouch = Key::isKeyPressed(Key::LControl) || Key::isKeyPressed(Key::RControl);
-    const bool sprint = Key::isKeyPressed(Key::LShift) || Key::isKeyPressed(Key::RShift);
+    const bool crouch = controls_->down(Controls::Crouch);
+    const bool sprint = controls_->down(Controls::Sprint);
     float playerSpeed = walkSpeed;
     playerMode_ = PlayerMode::Walk;
     if (crouch) {
@@ -155,13 +176,12 @@ void WorldScene::step(float dt) {
         playerMode_ = PlayerMode::Sprint;
     }
     const auto previous = shadow::center(player_);
-    player_ = world().move(player_, movement(Key::A, Key::D, Key::W, Key::S, playerSpeed * dt));
-    // Temporary manual guard control allows both actor collision paths to be tested.
-    if (!guards_.empty())
-        guards_.front() = world().move(guards_.front(),
-            movement(Key::Left, Key::Right, Key::Up, Key::Down, guardSpeed * dt));
+    auto delta=movement(*controls_,playerSpeed*dt);
+    if(std::hypot(delta.x,delta.y)>.01f) {const float length=std::hypot(delta.x,delta.y);aimDirection_={delta.x/length,delta.y/length};}
+    player_ = world().move(player_, delta);
     feedback_.step(dt, world(), previous, shadow::center(player_), playerMode_);
     publishNoise();
+    if(security_.update(dt,world(),player_,guards_)) reportPlayerCaught();
 }
 void WorldScene::update(const float& dt) {
     auto& window = Renderer::get_window();
@@ -171,10 +191,14 @@ void WorldScene::update(const float& dt) {
         interactHeld_ = resetHeld_ = pauseHeld_ = throwHeld_ = true;
         return;
     }
-    const bool interactDown = Key::isKeyPressed(Key::E);
-    const bool reset = Key::isKeyPressed(Key::R);
-    const bool pause = Key::isKeyPressed(Key::P);
-    const bool throwDown = sf::Mouse::isButtonPressed(sf::Mouse::Right);
+    const bool interactDown = controls_->down(Controls::Interact);
+    const bool reset = controls_->down(Controls::Restart);
+    const bool pause = controls_->down(Controls::Pause);
+    const bool mouseThrow = sf::Mouse::isButtonPressed(sf::Mouse::Right);
+    const bool throwDown = mouseThrow || controls_->down(Controls::Throw);
+    const float aimX=Controls::axis(sf::Joystick::U), aimY=Controls::axis(sf::Joystick::R);
+    const float aimLength=std::hypot(aimX,aimY);
+    if(aimLength>.2f)aimDirection_={aimX/aimLength,aimY/aimLength};
     const bool interactPressed = interactDown && !interactHeld_;
     const bool resetPressed = reset && !resetHeld_;
     const bool pausePressed = pause && !pauseHeld_;
@@ -198,8 +222,10 @@ void WorldScene::update(const float& dt) {
     interactionTime_ = std::max(0.f, interactionTime_ - dt);
     if (interactPressed) interact();
     if (throwPressed) {
-        const auto aim = window.mapPixelToCoords(sf::Mouse::getPosition(window), worldView(world()));
-        throwDistraction({aim.x, aim.y});
+        if(mouseThrow || Key::isKeyPressed(controls_->keys[Controls::Throw])) {
+            const auto aim = window.mapPixelToCoords(sf::Mouse::getPosition(window), worldView(world(),window.getSize()));
+            throwDistraction({aim.x, aim.y});
+        } else { auto p=shadow::center(player_);throwDistraction({p.x+aimDirection_.x*220.f,p.y+aimDirection_.y*220.f}); }
     }
     // The mission clock counts active frame time, including time dropped by the simulation cap.
     mission.advanceTime(dt);
@@ -209,6 +235,7 @@ void WorldScene::update(const float& dt) {
         step(stepTime);
         accumulator_ -= stepTime;
         mission.checkExtraction(player_);
+        if(mission.status().outcome==shadow::MissionOutcome::Completed && levelInfo_==&shadow::levels.front() && !controls_->serverUnlocked) {controls_->serverUnlocked=true;controls_->save();}
     }
     // Stop this frame as well if an enemy entity reports a catch during its update.
     for (const auto& entity : get_entities()) {
@@ -217,48 +244,47 @@ void WorldScene::update(const float& dt) {
     }
 }
 
+void WorldScene::configurePresentation(std::shared_ptr<Controls> controls,const std::filesystem::path& fontPath,std::function<void()> returnToMenu) {
+    controls_=std::move(controls); fontLoaded_=font_.loadFromFile(fontPath.string());
+    if(!fontLoaded_) throw std::runtime_error("Missing HUD font: "+fontPath.string());
+    returnToMenu_=std::move(returnToMenu);
+}
+void WorldScene::handleEvent(const sf::Event& event) {
+    if(((event.type==sf::Event::KeyPressed && event.key.code==Key::Escape) || (event.type==sf::Event::JoystickButtonPressed && event.joystickButton.button==1)) && returnToMenu_) {
+        auto callback=returnToMenu_;callback();
+    }
+}
 void WorldScene::updateWindowTitle(sf::RenderWindow& window) {
-    using shadow::MissionObjective;
-    using shadow::MissionOutcome;
-    using shadow::InteractionResult;
-    const auto status = missionStatus();
-    std::string title = levelInfo_ ? levelInfo_->name : "Shadow Protocol";
-    if (status.outcome == MissionOutcome::Completed) title += " - Mission complete";
-    else if (status.outcome == MissionOutcome::Failed) title += " - Player caught";
-    else if (status.paused) title += " - Paused";
-    else {
-        switch (status.objective) {
-        case MissionObjective::CollectKeycard: title += " - Collect the keycard"; break;
-        case MissionObjective::CollectDrive: title += " - Collect the encrypted drive"; break;
-        case MissionObjective::ReachExtraction: title += " - Reach extraction"; break;
-        case MissionObjective::None: break;
-        }
-        if (interactionTime_ > 0.f) {
-            if (lastInteraction_ == InteractionResult::KeycardCollected) title += " | Keycard collected";
-            if (lastInteraction_ == InteractionResult::DriveCollected) title += " | Drive collected";
-            if (lastInteraction_ == InteractionResult::KeycardRequired) title += " | Locked door: keycard required";
-            if (lastInteraction_ == InteractionResult::DoorOccupied) title += " | Doorway occupied";
-        }
-        const auto cooldown = feedback_.cooldownRemaining();
-        if (cooldown > 0.f) {
-            title += cooldownDenied_ ? " | Emitter recharging: " : " | Emitter: ";
-            title += std::to_string(static_cast<int>(std::ceil(cooldown))) + "s";
-        } else if (feedback_.projectile()) {
-            title += " | Emitter in flight";
-        } else if (levelInfo_ == &shadow::levels.front() && !status.hasKeycard && interactionTime_ == 0.f) {
-            title += " | WASD, Shift sprint, Ctrl crouch, E interact, RMB throw";
-        }
-    }
-    if (title != windowTitle_) {
-        window.setTitle(title);
-        windowTitle_ = std::move(title);
-    }
+    const std::string title=levelInfo_?std::string("Shadow Protocol - ")+levelInfo_->name:"Shadow Protocol";
+    if(title!=windowTitle_){window.setTitle(title);windowTitle_=title;}
+}
+void WorldScene::drawHud(sf::RenderWindow& window) {
+    if(!fontLoaded_) return;
+    window.setView(sf::View(sf::FloatRect(0,0,960,540)));
+    const auto status=missionStatus();
+    drawRect(window,{0,432,960,108},sf::Color(15,20,30));
+    auto line=[&](std::string value,float x,float y,unsigned size=16,sf::Color colour=sf::Color::White){sf::Text text(value,font_,size);text.setPosition(x,y);text.setFillColor(colour);window.draw(text);};
+    std::string objective="Reach extraction";
+    if(status.objective==shadow::MissionObjective::CollectKeycard)objective="Collect the keycard";
+    if(status.objective==shadow::MissionObjective::CollectDrive)objective="Collect the encrypted drive";
+    if(status.outcome==shadow::MissionOutcome::Completed)objective="MISSION COMPLETE - restart or return to menu";
+    if(status.outcome==shadow::MissionOutcome::Failed)objective="PLAYER CAUGHT - restart or return to menu";
+    if(status.paused)objective="PAUSED - pause action to continue";
+    line(objective,16,442,19,sf::Color(110,230,235));
+    std::ostringstream info;info<<"Time "<<std::fixed<<std::setprecision(1)<<status.elapsedSeconds<<"s   Keycard "<<(status.hasKeycard?"YES":"NO")<<"   Drive "<<(status.hasDrive?"YES":"NO")<<"   Emitter "<<std::ceil(feedback_.cooldownRemaining())<<"s";
+    line(info.str(),16,469);
+    std::string message;
+    if(interactionTime_>0){using I=shadow::InteractionResult;switch(lastInteraction_){case I::KeycardCollected:message="Keycard collected";break;case I::DriveCollected:message="Drive collected";break;case I::KeycardRequired:message="Locked door: keycard required";break;case I::DoorOccupied:message="Doorway occupied";break;default:break;}}
+    if(cooldownDenied_ && feedback_.cooldownRemaining()>0 && message.empty())message="Emitter recharging";
+    if(message.empty())message="Move: "+Controls::keyName(controls_->keys[Controls::Up])+"/"+Controls::keyName(controls_->keys[Controls::Left])+"/"+Controls::keyName(controls_->keys[Controls::Down])+"/"+Controls::keyName(controls_->keys[Controls::Right])+" | Interact: "+Controls::keyName(controls_->keys[Controls::Interact])+" | RMB throw | Esc menu";
+    line(message,16,506,14);
+    line("Alert",770,469,15);drawRect(window,{770,492,170,8},sf::Color(55,55,65));drawRect(window,{770,492,170*security_.alert(),8},sf::Color(240,105,65));
 }
 void WorldScene::render() {
     auto& window = Renderer::get_window();
     updateWindowTitle(window);
     // Use the engine's window; preserve the logical level coordinates at any test window size.
-    window.setView(worldView(world()));
+    window.setView(worldView(world(),window.getSize()));
     drawRect(window, {0, 0, world().width(), world().height()}, sf::Color(24, 29, 38));
     if (const auto& zone = world().extractionZone())
         drawRect(window, *zone, missionStatus().extractionAvailable
@@ -286,19 +312,21 @@ void WorldScene::render() {
             for (const auto waypoint : patrol.waypoints)
                 drawRect(window, shadow::centeredBody(waypoint, 5.f, 5.f), sf::Color(96, 64, 98));
     }
-    for (const auto& camera : world().cameras()) {
+    for (std::size_t i=0;i<world().cameras().size();++i) {
+        const auto& camera=world().cameras()[i];const auto& ai=security_.cameras()[i];
+        drawCone(window,world(),camera.position,ai.facing,190.f,.52f,sf::Color(220,100,170,45));
         drawRect(window, shadow::centeredBody(camera.position, 12.f, 12.f), sf::Color(179, 86, 148));
-        const shadow::Vec2 tip{camera.position.x + 8.f * camera.facing.x,
-                               camera.position.y + 8.f * camera.facing.y};
+        const shadow::Vec2 tip{camera.position.x + 8.f * ai.facing.x,
+                               camera.position.y + 8.f * ai.facing.y};
         drawRect(window, shadow::centeredBody(tip, 5.f, 5.f), sf::Color(229, 151, 198));
     }
     for (const auto& pickup : mission_.value().remainingPickups())
         drawRect(window, pickup.bounds, pickup.kind == shadow::PickupKind::Keycard
             ? sf::Color(250, 210, 80) : sf::Color(175, 110, 235));
-    for (auto guard : guards_) {
-        // Orange means clear line of sight (no angle/distance check yet).
-        bool clear = world().clearSight(shadow::center(guard), shadow::center(player_));
-        drawRect(window, guard, clear ? sf::Color(255, 140, 50) : sf::Color(185, 55, 65));
+    for (std::size_t i=0;i<guards_.size();++i) {
+        const auto& guard=guards_[i];const auto& ai=security_.guards()[i];
+        drawCone(window,world(),shadow::center(guard),ai.facing,155.f,.65f,sf::Color(255,160,70,45));
+        drawRect(window,guard,ai.state==shadow::GuardState::Chase?sf::Color(255,90,50):sf::Color(185,55,65));
     }
     sf::Color playerColour(45, 210, 220);
     if (playerMode_ == PlayerMode::Crouch) playerColour = sf::Color(60, 130, 180);
@@ -314,6 +342,8 @@ void WorldScene::render() {
     if (const auto& projectile = feedback_.projectile())
         drawRect(window, *projectile, sf::Color(238, 125, 220));
     Scene::render();
+    Renderer::render(); // Draw queued world entities before switching to HUD coordinates.
+    drawHud(window);
 }
 void WorldScene::unload() {
     guards_.clear();
