@@ -1,0 +1,18 @@
+Shadow Protocol
+Edinburgh Napier University - SET09121 Games Engineering coursework.
+
+Anthony McCormick (40803164)
+Luke Bibby (40801767)
+Michael Jagec (40786946)
+
+Coursework submission. Not for redistribution.
+
+Third-party code and assets
+---------------------------
+Lab 9 engine - ENU Games Engineering - https://github.com/ENU-Games-Engineering/lab_9
+SFML 2.6.2 - zlib/png licence - https://www.sfml-dev.org
+Box2D 3.1.1 - MIT licence - https://box2d.org
+Roboto Mono - supplied with the lab resources; verify the original distribution
+and its licence before release.
+
+Full licence texts are in lib/SFML/license.md and lib/box2d/LICENSE.
