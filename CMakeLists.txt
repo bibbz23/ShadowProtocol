@@ -13,7 +13,7 @@ SET(OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/")
 SET(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${OUTPUT_DIRECTORY})
 
 #### Add External Dependencies ####
-# Static libs so the Windows build has no SFML DLLs to ship next to the exe.
+# Static libs so the Windows build has no SFML DLLs to ship beside the exe.
 option(SHADOW_STATIC_DEPS "Link SFML and Box2D statically" ${WIN32})
 if (SHADOW_STATIC_DEPS)
     set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
@@ -46,8 +46,8 @@ target_include_directories(tile_level INTERFACE tile_level_loader)
 target_link_libraries(tile_level sfml-graphics)
 
 #### executable ####
-add_executable(ai_decision
-    main.cpp
+add_executable(ai_decision 
+    main.cpp 
     scenes.cpp
     ctrl_cmps.cpp
     ai_cmps.cpp
@@ -75,6 +75,9 @@ add_subdirectory(shadow_protocol)
 
 #### Packaging ####
 # NSIS writes the uninstaller and the Add/Remove Programs entry itself.
+# Install into the build folder so the install target can't write to Program Files.
+set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}/install")
+set(CPACK_PACKAGE_DIRECTORY "${CMAKE_BINARY_DIR}/installer")
 set(CPACK_PACKAGE_NAME "Shadow Protocol")
 set(CPACK_PACKAGE_VENDOR "Shadow Protocol Team")
 set(CPACK_PACKAGE_VERSION "1.0.0")
@@ -100,6 +103,12 @@ set(CPACK_COMPONENTS_ALL game)
 set(CPACK_COMPONENTS_GROUPING ALL_COMPONENTS_IN_ONE)
 set(CPACK_ARCHIVE_COMPONENT_INSTALL ON)
 set(CPACK_NSIS_COMPONENT_INSTALL ON)
+# Tag the MSVC runtime as part of the game, or CPack filters it back out.
+set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
 include(InstallRequiredSystemLibraries)
+if (CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS)
+    install(PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS}
+        DESTINATION . CONFIGURATIONS Release COMPONENT game)
+endif()
 include(CPack)
 

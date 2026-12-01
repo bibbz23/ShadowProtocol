@@ -46,9 +46,11 @@ Install NSIS (https://nsis.sourceforge.io), build Release, then run from the pro
 cpack --config build/CPackConfig.cmake -C Release -G NSIS
 ```
 
-This gives `ShadowProtocol-1.0.0-win64.exe`. It installs the game, adds Start menu and desktop shortcuts, and writes `Uninstall.exe` plus an Add/Remove Programs entry. Use `-G ZIP` for a portable archive instead.
+This gives `build/installer/ShadowProtocol-1.0.0-win64.exe`. It installs the game, adds Start menu and desktop shortcuts, and writes `Uninstall.exe` plus an Add/Remove Programs entry. Use `-G ZIP` for a portable archive instead.
 
 SFML and Box2D are linked statically on Windows, so there are no DLLs to copy beside the executable. The MSVC runtime is bundled into the installer. Only the game is packaged, not the SFML and Box2D development files.
+
+`.github/workflows/windows.yml` builds, tests and packages on Windows for every push, and uploads the installer and zip as a build artifact.
 
 ## Play
 

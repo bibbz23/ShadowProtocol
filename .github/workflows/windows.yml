@@ -1,0 +1,39 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main, installer]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    # Pinned rather than windows-latest so the Visual Studio 17 2022 generator keeps working.
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package
+        run: cpack --config build/CPackConfig.cmake -C Release -G "NSIS;ZIP"
+
+      - name: Upload installer and zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadow-protocol-windows
+          path: |
+            build/installer/*.exe
+            build/installer/*.zip

@@ -16,10 +16,12 @@ add_custom_target(shadow_levels
     VERBATIM)
 add_dependencies(shadow_protocol shadow_levels)
 
-# Install the layout main.cpp loads from: shadow_levels and shadow_assets beside the executable.
-install(TARGETS shadow_protocol RUNTIME DESTINATION . COMPONENT game)
-install(DIRECTORY levels/ DESTINATION shadow_levels COMPONENT game)
+# Install what main.cpp loads: shadow_levels and shadow_assets beside the exe.
+install(TARGETS shadow_protocol RUNTIME DESTINATION .
+    CONFIGURATIONS Release COMPONENT game)
+install(DIRECTORY levels/ DESTINATION shadow_levels
+    CONFIGURATIONS Release COMPONENT game)
 install(FILES "${PROJECT_SOURCE_DIR}/resources/fonts/RobotoMono-Regular.ttf"
-    DESTINATION shadow_assets COMPONENT game)
+    DESTINATION shadow_assets CONFIGURATIONS Release COMPONENT game)
 
 add_subdirectory(tests)
