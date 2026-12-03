@@ -19,7 +19,7 @@ bool Security::updateCameras(float dt, const World& world, Rect player) {
     Vec2 playerPos = center(player);
     bool alarm = false;
     
-    for (int i = 0 < (int)cameraList.size(); i++) {
+    for (int i = 0; < (int)cameraList.size(); i++) {
         CameraAI& camera = cameraList[i];
         const CameraPlacement& placement = world.cameras()[i];
         

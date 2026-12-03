@@ -35,14 +35,14 @@ bool visible(const World& world, Vec2 origin, Vec2 facing, Vec2 target, float ra
         float dot = dir.x * facing.x + dir.y * facing.y;
         if (dot < std::cos(halfAngle)) return false; // outside the cone
     }
-    return world.clearSight(origin, target;) // walls block sight
+    return world.clearSight(origin, target); // walls block sight
 }
 
 // Breadth search over the tile grid. return a list of points to walk through.
 std::vector<Vec2> findRoute(const World& world, Rect body, Vec2 target) {
     float tile = world.tileSize();
     int cols = (int)(world.width() / tile); // columns
-    int rows = (int)(world.height() / tile) // rows
+    int rows = (int)(world.height() / tile); // rows
     
     // If we can walk straight there, don't bother searching
     Vec2 reached = world.clipTravel(body, target);
@@ -76,7 +76,7 @@ std::vector<Vec2> findRoute(const World& world, Rect body, Vec2 target) {
         int y = current / cols;
         Vec2 currentCentre{(x + 0.5f) * tile, (y + 0.5f) * tile};
         
-        int bestX = best % cols:
+        int bestX = best % cols;
         int bestY = best / cols;
         Vec2 bestCentre{(bestX + 0.5f) * tile, (bestY + 0.5f) * tile};
         if (distance(currentCentre, target) < distance(bestCentre, target)) best = current;
@@ -96,7 +96,7 @@ std::vector<Vec2> findRoute(const World& world, Rect body, Vec2 target) {
             if (parent[next] != -1) continue; // already visited tile
             
             Vec2 nextCentre{(nx + 0.5f) * tile, (ny + 0.5f) * tile};
-            if (world.blocked(centeredBody(nextCentrem body.w, body.h))) continue;
+            if (world.blocked(centeredBody(nextCentre, body.w, body.h))) continue;
             
             parent[next] = current;
             queue.push_back(next);
@@ -153,7 +153,7 @@ void Guard::setTarget(GuardState newState, Vec2 point) {
 
 // true if testBody overlaps any guard except this one
 bool Guard::touchesOtherGuard(Rect testBody, const SecurityContext& context) const {
-    for (int i = 0; < (int)context.guardBodies.size(): i++) {
+    for (int i = 0; < (int)context.guardBodies.size(); i++) {
         if (i == id) continue; // skip ourselves
         if (overlaps(testBody, context.guardBodies[i])) return true;
     }
@@ -174,7 +174,7 @@ bool Guard::update(float dt, const SecurityContext& context) {
     Vec2 pos = center(body);
     
     // Vision and awareness
-    bool seesPlayer = visible(world, pos, facing, playerPos, GUARD_VIEW_RANGE, GUARD_VIEW_ANGLE);
+    bool seesPlayer = visible(world, pos, facing, playerPos, GUARD_VIEW_RANGE, GUARD_VIEW_RANGE);
     if (seesPlayer) awareness += GUARD_AWARENESS_UP * dt;
     else awareness -= GUARD_AWARENESS_DOWN * dt;
     awareness = std::clamp(awareness, 0.f, 1.f);
@@ -245,11 +245,11 @@ bool Guard::update(float dt, const SecurityContext& context) {
             // free to move (or waited long enough)
             blockedTimer = 0.f;
             // turn to face the way we moved if we actualyl moved
-        if (distance(center(newBody), pos) > 0.001f) facing = dir;
-        body = newBody;
+            if (distance(center(newBody), pos) > 0.001f) facing = dir;
+            body = newBody;
+        }
     }
     
     return overlaps(body, context.player);
 }
-
 } // namespace shadow

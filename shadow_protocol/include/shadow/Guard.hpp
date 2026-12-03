@@ -14,7 +14,8 @@ namespace shadow {
 const float GUARD_SIZE = 20.f;
 const float GUARD_PATROL_SPEED = 65.f;
 const float GUARD_CHASE_SPEED = 125.f;
-const float GUARD_VIEW_RANGE = 155.f; // radians, half of the cone
+const float GUARD_VIEW_RANGE = 155.f;
+const float GUARD_VIEW_ANGLE = 0.65f; // radians, half of the cone
 const float GUARD_AWARENESS_UP = 1.6f; // guard awareness meter - while player is seen
 const float GUARD_AWARENESS_DOWN = 0.65f; // how fast awareness drains - while player is not seen
 const float GUARD_REPLAN_TIME = 0.5f; // seconds between path updates

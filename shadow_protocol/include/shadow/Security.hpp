@@ -20,10 +20,10 @@ public:
     // Returns true if any cameras has fully spotted the player
     bool updateCameras(float dt, const World& world, Rect player);
     
-    const std::vector<CameraAI>& cameras() const {return cameraList; }
+    const std::vector<CameraAI>& cameras() const {return cameraList};
     
     // highest awareness of all cameras (0 to 1), used for HUD alert bar
-    float cameraAlert() const:
+    float cameraAlert() const;
     
 private:
     std::vector<CameraAI> cameraList;
