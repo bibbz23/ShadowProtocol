@@ -1,6 +1,6 @@
 # Added from the Lab 9 root CMakeLists.txt, after its engine and SFML targets.
 add_subdirectory(src)
-add_executable(shadow_protocol main.cpp WorldScene.cpp)
+add_executable(shadow_protocol main.cpp WorldScene.cpp GuardEntity.cpp Draw.cpp)
 target_compile_features(shadow_protocol PRIVATE cxx_std_17)
 target_link_libraries(shadow_protocol PRIVATE shadow_world engine sfml-graphics sfml-window sfml-system)
 # Copy the maps on every game build so map-only edits are picked up.
