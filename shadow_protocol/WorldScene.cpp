@@ -80,7 +80,7 @@ void WorldScene::resetActors() {
     const auto& spawns = world().guardSpawns();
     const auto& patrols = world().patrols();
     for (std::size_t i = 0; i < spawns.size(); ++i) {
-        shadow::Patrol patrol{{1,0} {}}; // default: no route, facing right
+        shadow::Patrol patrol{{1,0}, {}}; // default: no route, facing right
         if (i < patrols.size()) patrol = patrols[i];
         guards_.push_back(makeGuardEntity(guardEntities_, spawns[i], patrol, &securityContext_, &world()));
     }
@@ -194,9 +194,10 @@ void WorldScene::step(float dt) {
     feedback_.step(dt, world(), previous, shadow::center(player_), playerMode_);
     publishNoise();
     // Give guards this steps info, then update cameras and guards
-    securityContext_.world = %world();
+    securityContext_.world = &world();
     securityContext_.player = player_;
     securityContext_.alarm = security_.updateCameras(dt, world(), player_);
+    guardEntities_.update(dt);
     
     for (const auto& guard : guards_) {
         if (guard->caughtPlayer()) {
