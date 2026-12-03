@@ -103,9 +103,131 @@ std::vector<Vec2> findRoute(const World& world, Rect body, Vec2 target) {
         }
     }
     
+    // Walk back from the best tile to start - build path
+    std::vector<Vec2> result;
+    int i = best;
+    while (i != startIndex) {
+        result.push_back(Vec2{(i % cols + 0.5f) * tile, (i / cols + 0.5f) * tile});
+        i = parent[i];
+    }
     
+    // Line up with centre of the current tile first
+    result.push_back(Vec2{(startX + 0.5f) * tile, (startY + 0.5f) * tile});
+    std::reverse(result.begin(), result.end());
     
-    
+    // finish on exact target point - if reached its tile
+    if (best == goalIndex && !world.blocked(centeredBody(target, body.w, body.h))) {
+        result.push_back(target);
+    }
+    return result;
 }
 
+Guard::Guard(Vec2 spawnPoint, Patrol patrolRoute) {
+    spawn = spawnPoint;
+    patrol = patrolRoute;
+    reset();
 }
+
+void Guard::reset() {
+    body = centeredBody(spawn, GUARD_SIZE, GUARD_SIZE);
+    state = GuardState::Patrol;
+    facing = patrol.facing;
+    if (facing.x == 0.f && facing.y == 0.f) facing = Vec2{1,0};
+    target = spawn;
+    waypoint = 0;
+    awareness = 0.f;
+    searchTimer = 0.f;
+    replanTime = 0.f;
+    path.clear();
+}
+
+void Guard::setTarget(GuardState newState, Vec2 point) {
+    // Make a new path straight away if the state changed its target or the target moved a lot
+    if (state != newState || distance(target, point) > 20.f) replanTimer = 0.f;
+    state = newState;
+    target = point;
+    if (newState == GuardState::Investigate) searchTimer = 6.f;
+}
+
+void Guard::hear(const NoiseEvent& event) {
+    if (state == GuardState::Chase) return; // guard is already chasing, ignore noises
+    if (canHear(event, center(body))) {
+        setTarget (GuardState::Investigate, event.position);
+    }
+}
+
+bool Guard::update(float dt, const SecurityContext& context) {
+    const World& world = *context.world;
+    Vec2 playerPos = center(context.player);
+    Vec2 pos = center(body);
+    
+    // Vision and awareness
+    bool seesPlayer = visible(world, pos, facing, playerPos, GUARD_VIEW_RANGE, GUARD_VIEW_ANGLE);
+    if (seesPlayer) awareness += GUARD_AWARENESS_UP * dt;
+    else awareness -= GUARD_AWARENESS_DOWN * dt;
+    awareness = std::clamp(awareness, 0.f, 1.f);
+    
+    if(overlaps(body, context.player)) return true; // player has been caught
+    
+    // Decide which state to be in
+    bool fullySeen = seesPlayer && (awareness >= 1.f || state == GuardState::Chase);
+    if (context.alarm || fullySeen) {
+        setTarget(GuardState::Chase, playerPos);
+    } else if (state == GuardState::Chase && !seesPlayer) {
+        state = GuardState::Search; // player has been lost
+        searchTimer = 3.f;
+    }
+    
+    if (state == GuardState::Patrol && !patrol.waypoints.empty()) {
+        // move on to the next waypoint once we have reached the current one
+        if (distance(pos, patrol.waypoints[waypoint]) < 3.f) {
+            waypoint = (waypoint + 1) % (int)patrol.waypoints.size();
+            replanTimer = 0.f;
+        }
+        setTarget(GuardState::Patrol, patrol.waypoints[waypoint]);
+    } else if (state == GuardState::Investigate) {
+        searchTimer -= dt;
+        if (distance(pos, target) < 4.f || searchTimer <= 0.f) {
+            state = GuardState::Search;
+            searchTimer = 2.f;
+        }
+    }
+    
+    if (state == GuardState::Search) {
+        searchTimer -= dt;
+        if (searchTimer <= 0.f) {
+            state = GuardState::Patrol; // Give up and go back to patrolling
+            replanTimer = 0.f;
+        }
+    }
+    
+    // Update the path ever so often
+    replanTimer -= dt;
+    if (replanTimer <= 0.f) {
+        path = findRoute(world, body, target);
+        replanTimer = GUARD_REPLAN_TIME;
+    }
+    
+    // Remove the point we have already reached
+    while (!path.empty() && distance(pos, path[0]) < 2.f) {
+        path.erase(path.begin());
+    }
+    
+    // Move towards the next point
+    if (!path.empty()) {
+        Vec2 dir = direction(pos, path[0]);
+        float speed = GUARD_PATROL_SPEED;
+        if (state == GuardState::Chase) speed = GUARD_CHASE_SPEED;
+        
+        float step = std::min(speed * dt, distance(pos, path[0]));
+        Rect newBody = world.move(body, Vec2{dir.x * step, dir.y * step});
+        
+        // turn to face the way we moved if we actualyl moved
+        if (distance(center(newBody), pos) > 0.001f) facing = dir;
+        body = newBody;
+    }
+    
+    return overlaps(body, context.player);
+}
+
+} // namespace shadow
