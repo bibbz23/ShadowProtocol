@@ -43,7 +43,24 @@ public:
     GuardState getState() const {return state; }
     Vec2 getFacing() const { return facing; }
     float getAwareness() const { return awareness; }
-}
+    
+private:
+void setTarget(GuardState newState, Vec2 point);
+Vec2 spawn;
+Patrol patrol;
 
+Rect body{};
+GuardState state = GuardState::Patrol;
+Vec2 facing{1, 0};
+Vec2 target{};
+int waypoint = 0;
+float awareness = 0.f;
+float searchTimer = 0.f;
+float replanTimer = 0.f;
+std::vector<Vec2> path;
+};
 
-}
+bool visible(const World& world, Vec2 origin, Vec2 facing, Vec2 target, float range, float halfAngle);
+std::vector<Vec2> findRoute(const World& world, Rect body, Vec2 target);
+
+} // namespace shadow
