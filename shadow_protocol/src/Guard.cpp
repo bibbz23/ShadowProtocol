@@ -24,6 +24,26 @@ static Vec2 direction(Vec2 a, Vec2 b) {
     return Vec2{(b.x - a.x) / d, (b.y - a.y) / d};
 }
 
+// turn the current direction towards the wanted one by at most maxTurn radians (this is for smooth turning)
+static Vec2 turnTowards(Vec2 current, Vec2 wanted, float maxTurn) {
+    const float PI = 3.14159265f;
+    float currentAngle = std::atan2(current.y, current.x);
+    float wantedAngle = std::atan2(wanted.y, wanted.x);
+    
+    // Difference between the angles, keep between -PI and PI to ensure turning the short way
+    float diff = wantedAngle - currentAngle;
+    while (diff > PI) diff -= 2 * PI;
+    while (diff < -PI) diff += 2 * PI;
+    
+    // Don't turn more than maxTurn this step
+    if (diff > maxTurn) diff = maxTurn;
+    if (diff < -maxTurn) diff = -maxTurn;
+    
+    float newAngle = currentAngle + diff;
+    return Vec2{std::cos(newAngle), std::sin(newAngle)};
+}
+
+
 // Check if someone can at origin - looking along facing - see target?
 bool visible(const World& world, Vec2 origin, Vec2 facing, Vec2 target, float range, float halfAngle) {
     float d = distance(origin, target);
@@ -134,6 +154,7 @@ void Guard::reset() {
     state = GuardState::Patrol;
     facing = patrol.facing;
     if (facing.x == 0.f && facing.y == 0.f) facing = Vec2{1,0};
+    wantedFacing = facing;
     target = spawn;
     waypoint = 0;
     awareness = 0.f;
@@ -174,7 +195,7 @@ bool Guard::update(float dt, const SecurityContext& context) {
     Vec2 pos = center(body);
     
     // Vision and awareness
-    bool seesPlayer = visible(world, pos, facing, playerPos, GUARD_VIEW_RANGE, GUARD_VIEW_RANGE);
+    bool seesPlayer = visible(world, pos, facing, playerPos, GUARD_VIEW_RANGE, GUARD_VIEW_ANGLE);
     if (seesPlayer) awareness += GUARD_AWARENESS_UP * dt;
     else awareness -= GUARD_AWARENESS_DOWN * dt;
     awareness = std::clamp(awareness, 0.f, 1.f);
@@ -240,15 +261,20 @@ bool Guard::update(float dt, const SecurityContext& context) {
         
         if (blockedByGuard && blockedTimer < GUARD_GIVE_WAY_TIME) {
             blockedTimer += dt; // wait for the other guard to move
-            facing = dir; // keep looking where we want to go
+            wantedFacing = dir; // keep looking where we want to go
         } else {
             // free to move (or waited long enough)
             blockedTimer = 0.f;
             // turn to face the way we moved if we actualyl moved
-            if (distance(center(newBody), pos) > 0.001f) facing = dir;
+            if (distance(center(newBody), pos) > 0.001f) wantedFacing = dir;
             body = newBody;
         }
     }
+    
+    // Turn smoothly towards the way we want to face
+    float turnSpeed = GUARD_TURN_SPEED;
+    if (state == GuardState::Chase) turnSpeed = GUARD_CHASE_TURN_SPEED;
+    facing = turnTowards(facing, wantedFacing, turnSpeed * dt);
     
     return overlaps(body, context.player);
 }
