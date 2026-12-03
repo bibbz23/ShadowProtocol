@@ -153,7 +153,7 @@ void Guard::setTarget(GuardState newState, Vec2 point) {
 
 // true if testBody overlaps any guard except this one
 bool Guard::touchesOtherGuard(Rect testBody, const SecurityContext& context) const {
-    for (int i = 0; < (int)context.guardBodies.size(); i++) {
+    for (int i = 0; i < (int)context.guardBodies.size(); i++) {
         if (i == id) continue; // skip ourselves
         if (overlaps(testBody, context.guardBodies[i])) return true;
     }
