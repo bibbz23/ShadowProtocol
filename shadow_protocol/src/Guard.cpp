@@ -26,7 +26,7 @@ static Vec2 direction(Vec2 a, Vec2 b) {
 
 // Check if someone can at origin - looking along facing - see target?
 bool visible(const World& world, Vec2 origin, Vec2 facing, Vec2 target, float range, float halfAngle) {
-    float d = distance(origin, trget);
+    float d = distance(origin, target);
     if (d > range) return false;
     
     // Very close will count as seen even if the angle check fails
