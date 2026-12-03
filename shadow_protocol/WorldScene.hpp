@@ -4,6 +4,7 @@
 #include "shadow/PlayerFeedback.hpp"
 #include "shadow/Security.hpp"
 #include "Controls.hpp"
+#include "GuardEntity.hpp"
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -29,14 +30,14 @@ public:
     void render() override;
     void unload() override;
     void configurePresentation(std::shared_ptr<Controls> controls, const std::filesystem::path& fontPath, std::function<void()> returnToMenu);
-    float alertLevel() const { return security_.alert(); }
+    float alertLevel() const;
     void handleEvent(const sf::Event& event) override;
 
     shadow::World& world() { return mission_.value().world(); }
     const shadow::Rect& playerBody() const { return player_; }
     PlayerMode playerMode() const { return playerMode_; }
-    std::vector<shadow::Rect>& guardBodies() { return guards_; }
-    const std::vector<shadow::Rect>& guardBodies() const { return guards_; }
+    std::vector<shadow::Rect> guardBodies() const;
+    const std::vector<std::shared_ptr<GuardComponent>>& guards() const {return guards_; }
     shadow::MissionStatus missionStatus() const { return mission_.value().status(); }
     shadow::InteractionResult lastInteraction() const { return lastInteraction_; }
     shadow::ThrowResult throwDistraction(shadow::Vec2 aim);
@@ -69,7 +70,9 @@ private:
     std::optional<shadow::Mission> mission_;
     shadow::Rect player_{};
     PlayerMode playerMode_ = PlayerMode::Walk;
-    std::vector<shadow::Rect> guards_;
+    EntityManager guardEntities_;
+    std::vector<std::shared_ptr<GuardComponent>> guards_;
+    shadow::SecurityContext securityContext_;
     std::function<void()> resetEnemies_;
     shadow::PlayerFeedback feedback_;
     std::function<void(const shadow::NoiseEvent&)> noiseCallback_;

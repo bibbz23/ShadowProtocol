@@ -6,7 +6,7 @@
 //
 #include "GuardEntity.hpp"
 #include "Draw.hpp"
-#include "rendered.hpp"
+#include "renderer.hpp"
 #include <cmath>
 
 GuardComponent::GuardComponent(Entity* parent, shadow::Guard guard, const shadow::SecurityContext* ctx, const shadow::World* w)
@@ -18,7 +18,7 @@ void GuardComponent::update(const float& dt) {
     // keep the entity's position and rotation in sync with the guard
     shadow::Vec2 c = shadow::center(guardLogic.getBody());
     _parent->set_position(sf::Vector2f(c.x, c.y));
-    shadow::Vec2 f - guardLogic.getFacing();
+    shadow::Vec2 f = guardLogic.getFacing();
     _parent->set_rotation(std::atan2(f.y, f.x) * 180.f / 3.14159f);
 }
 
@@ -54,7 +54,7 @@ void GuardComponent::render() {
     drawCone(window, *world, shadow::center(body), guardLogic.getFacing(), shadow::GUARD_VIEW_RANGE, shadow::GUARD_VIEW_ANGLE, coneColour);
     
     // Body: brighter red while chasing
-    sf::Color colour(185, 55, 65);
+    sf::Color bodyColour(185, 55, 65);
     if (state == shadow::GuardState::Chase) bodyColour = sf::Color(255, 90, 50);
     drawRect(window, body, bodyColour);
     

@@ -14,4 +14,4 @@
 void drawRect(sf::RenderWindow& window, shadow::Rect r, sf::Color colour);
 
 // Draw a vision cone that stops at walls
-void DrawCone(sf::RenderWindows& window, const shadow::World& world, shadow::Vec2 pos, shadow::Vec2 facing, float range, float halfAngle, sf::Color colour);
+void drawCone(sf::RenderWindow& window, const shadow::World& world, shadow::Vec2 pos, shadow::Vec2 facing, float range, float halfAngle, sf::Color colour);
