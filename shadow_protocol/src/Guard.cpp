@@ -131,9 +131,14 @@ std::vector<Vec2> findRoute(const World& world, Rect body, Vec2 target) {
         i = parent[i];
     }
     
-    // Line up with centre of the current tile first
-    result.push_back(Vec2{(startX + 0.5f) * tile, (startY + 0.5f) * tile});
     std::reverse(result.begin(), result.end());
+    
+    // line up with the centre of the current tile first, but only if we can't
+    // walk straight to the next tile. Otherwise the guard keeps stepping back to
+    // its tile centre every time the path is recalculated (snappy movement)
+    Vec2 startCentre{(startX + 0.5f) * tile, (startY + 0.5f) * tile};
+    bool canGoStraight = !result.empty() && distance(world.clipTravel(body, result[0]), result[0]) < 0.02f;
+    if (!canGoStraight) result.insert(result.begin(), startCentre);
     
     // finish on exact target point - if reached its tile
     if (best == goalIndex && !world.blocked(centeredBody(target, body.w, body.h))) {
