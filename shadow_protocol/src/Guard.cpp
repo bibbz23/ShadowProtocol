@@ -122,7 +122,8 @@ std::vector<Vec2> findRoute(const World& world, Rect body, Vec2 target) {
     return result;
 }
 
-Guard::Guard(Vec2 spawnPoint, Patrol patrolRoute) {
+Guard::Guard(Vec2 spawnPoint, Patrol patrolRoute, int guardId) {
+    id =  guardId;
     spawn = spawnPoint;
     patrol = patrolRoute;
     reset();
@@ -137,7 +138,8 @@ void Guard::reset() {
     waypoint = 0;
     awareness = 0.f;
     searchTimer = 0.f;
-    replanTime = 0.f;
+    replanTimer = 0.f;
+    blockedTimer = 0.f;
     path.clear();
 }
 
@@ -148,6 +150,16 @@ void Guard::setTarget(GuardState newState, Vec2 point) {
     target = point;
     if (newState == GuardState::Investigate) searchTimer = 6.f;
 }
+
+// true if testBody overlaps any guard except this one
+bool Guard::touchesOtherGuard(Rect testBody, const SecurityContext& context) const {
+    for (int i = 0; < (int)context.guardBodies.size(): i++) {
+        if (i == id) continue; // skip ourselves
+        if (overlaps(testBody, context.guardBodies[i])) return true;
+    }
+    return false;
+}
+
 
 void Guard::hear(const NoiseEvent& event) {
     if (state == GuardState::Chase) return; // guard is already chasing, ignore noises
@@ -222,7 +234,17 @@ bool Guard::update(float dt, const SecurityContext& context) {
         float step = std::min(speed * dt, distance(pos, path[0]));
         Rect newBody = world.move(body, Vec2{dir.x * step, dir.y * step});
         
-        // turn to face the way we moved if we actualyl moved
+        // would this move walk into another guard? (moves that start already
+        // overlappings are allowed, so two guards are always separate.)
+        bool blockedByGuard = touchesOtherGuard(newBody, context) && !touchesOtherGuard(body, context);
+        
+        if (blockedByGuard && blockedTimer < GUARD_GIVE_WAY_TIME) {
+            blockedTimer += dt; // wait for the other guard to move
+            facing = dir; // keep looking where we want to go
+        } else {
+            // free to move (or waited long enough)
+            blockedTimer = 0.f;
+            // turn to face the way we moved if we actualyl moved
         if (distance(center(newBody), pos) > 0.001f) facing = dir;
         body = newBody;
     }

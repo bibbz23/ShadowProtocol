@@ -37,10 +37,11 @@ void GuardComponent::render() {
 
 std::shared_ptr<GuardComponent> makeGuardEntity(EntityManager& entities, shadow::Vec2 spawn,
                                                 const shadow::Patrol& patrol,
+                                                int id,
                                                 const shadow::SecurityContext* context,
                                                 const shadow::World* world) {
     auto entity = std::make_shared<Entity>();
-    auto component = entity->add_component<GuardComponent>(shadow::Guard(spawn, patrol), context, world);
+    auto component = entity->add_component<GuardComponent>(shadow::Guard(spawn, patrol, id), context, world);
     entities.list.push_back(entity);
     return component;
 }

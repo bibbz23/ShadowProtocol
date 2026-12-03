@@ -18,6 +18,7 @@ const float GUARD_VIEW_RANGE = 155.f; // radians, half of the cone
 const float GUARD_AWARENESS_UP = 1.6f; // guard awareness meter - while player is seen
 const float GUARD_AWARENESS_DOWN = 0.65f; // how fast awareness drains - while player is not seen
 const float GUARD_REPLAN_TIME = 0.5f; // seconds between path updates
+const float GUARD_GIVE_WAY_TIME = 1.0f; // seconds guard waits for another guard
 
 enum class GuardState {Patrol, Investigate, Chase, Search};
 
@@ -27,13 +28,14 @@ struct SecurityContext{
     const World* world = nullptr;
     Rect player{};
     bool alarm = false; // true when a camera has fully seen the playerr
+    std::vector<Rect> guardBodies;
 };
 
 // GUARD CLASS init
 // One Guard. no SFML code - can be tested without a window
 class Guard {
 public:
-    Guard(Vec2 spawn, Patrol patrol);
+    Guard(Vec2 spawn, Patrol patrol, int id = 0);
     void reset();
     void hear( const NoiseEvent& event); // noise event from player
     bool update(float dt, const SecurityContext& context); // this will return true if player is caught
@@ -46,6 +48,8 @@ public:
     
 private:
 void setTarget(GuardState newState, Vec2 point);
+    bool touchesOtherGuard(Rect testBody, const SecurityContext& context) const;
+    int id; // this guard's position in SecurityContext::guardBodies
 Vec2 spawn;
 Patrol patrol;
 
@@ -57,6 +61,7 @@ int waypoint = 0;
 float awareness = 0.f;
 float searchTimer = 0.f;
 float replanTimer = 0.f;
+float blockedTimer = 0.f; // how long the guard has been waiting  for another guard
 std::vector<Vec2> path;
 };
 

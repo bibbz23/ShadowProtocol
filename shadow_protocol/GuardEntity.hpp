@@ -29,7 +29,7 @@ private:
 };
 
 // Create guard entity, add to the list and return the component.
-std::shared_ptr<GuardComponent> makeGuardEntity(EntityManager& entities, shadow::Vec2 spawn, const shadow::Patrol& patrol, const shadow::SecurityContext* context, const shadow::World* world);
+std::shared_ptr<GuardComponent> makeGuardEntity(EntityManager& entities, shadow::Vec2 spawn, const shadow::Patrol& patrol, int id, const shadow::SecurityContext* context, const shadow::World* world);
 
 
 

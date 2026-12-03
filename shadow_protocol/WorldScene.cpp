@@ -82,7 +82,7 @@ void WorldScene::resetActors() {
     for (std::size_t i = 0; i < spawns.size(); ++i) {
         shadow::Patrol patrol{{1,0}, {}}; // default: no route, facing right
         if (i < patrols.size()) patrol = patrols[i];
-        guards_.push_back(makeGuardEntity(guardEntities_, spawns[i], patrol, &securityContext_, &world()));
+        guards_.push_back(makeGuardEntity(guardEntities_, spawns[i], patrol, (int)i, &securityContext_, &world()));
     }
     security_.reset(world());
     
@@ -197,6 +197,7 @@ void WorldScene::step(float dt) {
     securityContext_.world = &world();
     securityContext_.player = player_;
     securityContext_.alarm = security_.updateCameras(dt, world(), player_);
+    securityContext_.guardBodies = guardBodies();
     guardEntities_.update(dt);
     
     for (const auto& guard : guards_) {
