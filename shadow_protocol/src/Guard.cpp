@@ -252,6 +252,11 @@ bool Guard::update(float dt, const SecurityContext& context) {
         float speed = GUARD_PATROL_SPEED;
         if (state == GuardState::Chase) speed = GUARD_CHASE_SPEED;
         
+        // slow donw while still turning, so the guard turns the corner istead of sliding
+        float lookingTheRightWay = facing.x * dir.x + facing.y * dir.y; // 1 = facing dir, 0 = side-on, -1 = backwards
+        if (lookingTheRightWay < 0.2f) lookingTheRightWay = 0.2f; // never fully stops
+        speed *= lookingTheRightWay;
+        
         float step = std::min(speed * dt, distance(pos, path[0]));
         Rect newBody = world.move(body, Vec2{dir.x * step, dir.y * step});
         

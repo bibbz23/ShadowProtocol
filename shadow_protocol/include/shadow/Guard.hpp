@@ -20,7 +20,7 @@ const float GUARD_AWARENESS_UP = 1.6f; // guard awareness meter - while player i
 const float GUARD_AWARENESS_DOWN = 0.65f; // how fast awareness drains - while player is not seen
 const float GUARD_REPLAN_TIME = 0.5f; // seconds between path updates
 const float GUARD_GIVE_WAY_TIME = 1.0f; // seconds guard waits for another guard
-const float GUARD_TURN_SPEED = 5.f; // radians per second while patrolling
+const float GUARD_TURN_SPEED = 2.5f; // radians per second while patrolling
 const float GUARD_CHASE_TURN_SPEED = 10.f; // radians per second while chasing
 
 enum class GuardState {Patrol, Investigate, Chase, Search};
