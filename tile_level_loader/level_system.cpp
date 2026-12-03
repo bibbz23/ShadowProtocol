@@ -56,7 +56,7 @@ void LevelSystem::load_level(const std::string& path, float tile_size) {
             break;
         case 's':
             temp_tiles.push_back(START);
-            _start_position = get_tile_position({x,h});
+            _start_position = get_tile_position({x, static_cast<int>(h)});
             break;
         case 'e':
             temp_tiles.push_back(END);
@@ -98,10 +98,10 @@ void LevelSystem::build_sprites() {
     for (size_t y = 0; y < LevelSystem::get_height(); ++y) {
         for (size_t x = 0; x < LevelSystem::get_width(); ++x) {
             std::unique_ptr<sf::RectangleShape> s = std::make_unique<sf::RectangleShape>();
-            s->setPosition(get_tile_position({x, y}));
+            s->setPosition(get_tile_position({static_cast<int>(x), static_cast<int>(y)}));
             s->setSize(sf::Vector2f(_tile_size, _tile_size));
-            s->setFillColor(get_color(get_tile({x, y})));
-            _sprites.push_back(move(s));
+            s->setFillColor(get_color(get_tile({static_cast<int>(x), static_cast<int>(y)})));
+            _sprites.push_back(std::move(s));
         }
     }
 }
@@ -140,7 +140,7 @@ std::vector<sf::Vector2i> LevelSystem::find_tiles(LevelSystem::Tile type) {
     auto v = std::vector<sf::Vector2i>();
     for (size_t i = 0; i < _width * _height; ++i) {
         if (_tiles[i] == type) {
-            v.push_back({i % _width, i / _width});
+            v.push_back({static_cast<int>(i % _width), static_cast<int>(i / _width)});
         }
     }
 
@@ -151,11 +151,11 @@ std::vector<sf::Vector2i> LevelSystem::get_tiles_list(Tile type){
     std::vector<sf::Vector2i> list;
     for (size_t y = 0; y < _height; ++y) {
         for (size_t x = 0; x < _width; ++x) {
-            Tile t = get_tile({x, y});
+            Tile t = get_tile({static_cast<int>(x), static_cast<int>(y)});
             if (t != type) {
                 continue;
             }
-            list.push_back({x, y});
+            list.push_back({static_cast<int>(x), static_cast<int>(y)});
         }
     }
     return list;
