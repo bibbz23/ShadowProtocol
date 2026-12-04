@@ -36,5 +36,7 @@ install(DIRECTORY levels/ DESTINATION shadow_levels
     CONFIGURATIONS Release COMPONENT game)
 install(FILES "${PROJECT_SOURCE_DIR}/resources/fonts/RobotoMono-Regular.ttf"
     DESTINATION shadow_assets CONFIGURATIONS Release COMPONENT game)
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/resources/audio/" DESTINATION shadow_assets
+    CONFIGURATIONS Release COMPONENT game)
 
 add_subdirectory(tests)
