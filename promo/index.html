@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shadow Protocol</title>
+<style>
+body {
+    background: #1a1f29;
+    color: #dddddd;
+    font-family: Arial, Helvetica, sans-serif;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+    line-height: 1.5;
+}
+h1 { color: #4bdce6; margin-bottom: 5px; }
+h2 { color: #4bdce6; font-size: 20px; margin-top: 35px; }
+a { color: #4bdce6; }
+img, video { max-width: 100%; border: 1px solid #333; }
+td { padding: 4px 20px 4px 0; vertical-align: top; }
+.shot {
+    border: 1px dashed #555;
+    padding: 40px 10px;
+    text-align: center;
+    color: #888;
+    margin-bottom: 10px;
+}
+</style>
+</head>
+<body>
+
+<h1>Shadow Protocol</h1>
+<p>You play an operative breaking into a data facility at night to steal an encrypted drive.
+Every guard walks a fixed route and has a cone of vision you can see on screen, so most of
+the game is spent watching, waiting for a gap and working out whether you can make it across
+before they turn round.</p>
+
+<p>Sound matters as much as sight. Sprinting carries across a room and brings guards looking,
+so the quiet route is usually the safe one even though it costs you time. Get spotted and the
+run is over, but a mission only takes a few minutes, so you just go again knowing a bit more
+than you did before.</p>
+
+<h2>Download</h2>
+<!-- point this at the installer once it is uploaded -->
+<p><a href="#">ShadowProtocol-1.0.0-win64.exe</a> - Windows x64 installer. Run it to install
+the game. It can be removed again from Add or remove programs.</p>
+
+<h2>Screenshots</h2>
+<!-- replace each of these with <img src="images/whatever.png" alt=""> -->
+<div class="shot">screenshot 1 - guard sight cone</div>
+<div class="shot">screenshot 2 - throwing a distraction</div>
+<div class="shot">screenshot 3 - the HUD</div>
+
+<h2>Gameplay video</h2>
+<!-- replace with <video src="images/gameplay.mp4" controls></video> -->
+<div class="shot">gameplay video</div>
+
+<h2>Levels</h2>
+<p><b>Loading Bay</b> - the easier of the two. One guard on a short patrol, crates to break their
+line of sight, and a keycard you need to pick up before the gate will open.</p>
+<p><b>Server Wing</b> - three guards with overlapping routes and a camera sweeping the corridor.
+The locked door is the only way into the server room, so you need the keycard first and there
+is no way round it.</p>
+
+<h2>How it works</h2>
+<p>Guards react to what they see and what they hear. Walking is fairly quiet, crouching is
+almost silent and sprinting can be heard from across the room. Anything that gets their
+attention they will go and investigate, and if they lose you they search the area before
+going back to their route.</p>
+<p>That is what the noise emitter is for. Throw it somewhere away from you and whoever hears
+it leaves their post to look. It takes eight seconds to recharge, so you get one distraction
+at a time and it is worth thinking about where you put it.</p>
+<p>Finishing a mission is worth 1000 points, with up to 300 more for being quick and up to 300
+for never being noticed, so a clean fast run is worth 1600. Your best score for each mission
+is kept.</p>
+
+<h2>Controls</h2>
+<table>
+<tr><td>Move</td><td>WASD or left stick</td></tr>
+<tr><td>Sprint / crouch</td><td>Shift / C</td></tr>
+<tr><td>Interact</td><td>E</td></tr>
+<tr><td>Throw emitter</td><td>Right mouse or F</td></tr>
+<tr><td>Pause / restart</td><td>P / R</td></tr>
+<tr><td>Back to menu</td><td>Esc</td></tr>
+</table>
+<p>Keys can be rebound in the settings menu, which also has three resolutions, windowed or
+fullscreen, and separate music and sound volume.</p>
+
+<h2>Requirements</h2>
+<p>Windows 11 x64, dual core CPU, 4 GB RAM, integrated graphics and about 300 MB of space.</p>
+
+<h2>Credits</h2>
+<p>Made by Anthony McCormick, Luke Bibby and Michael Jagec at Edinburgh Napier University.</p>
+<p>Built on the SET09121 Lab 9 framework using SFML 2.6.2 and Box2D 3.1.1. Font is Roboto Mono.
+Sound effects and music are from Pixabay.</p>
+
+</body>
+</html>

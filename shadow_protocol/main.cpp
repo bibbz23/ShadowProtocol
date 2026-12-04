@@ -7,8 +7,8 @@
 namespace {
 class Menu : public Scene {
 public:
-    Menu(std::filesystem::path root, std::shared_ptr<Controls> settings)
-        : root_(std::move(root)), settings_(std::move(settings)) {}
+    Menu(std::filesystem::path root, std::shared_ptr<Controls> settings, std::shared_ptr<shadow::GameAudio> audio)
+        : root_(std::move(root)), settings_(std::move(settings)), audio_(std::move(audio)) {}
     void load() override {
         if(!font_.loadFromFile((root_/"shadow_assets/RobotoMono-Regular.ttf").string()))
             throw std::runtime_error("Missing game font. Rebuild to copy game resources.");
@@ -28,16 +28,16 @@ public:
             return;
         }
         if(k==sf::Keyboard::Escape){if(options_){options_=false;selected_=0;}else Renderer::get_window().close();return;}
-        const int count=options_?Controls::Count+4:4;
-        if(k==sf::Keyboard::Up)selected_=(selected_+count-1)%count;
-        if(k==sf::Keyboard::Down)selected_=(selected_+1)%count;
+        const int count=options_?Controls::Count+6:4;
+        if(k==sf::Keyboard::Up){selected_=(selected_+count-1)%count;if(audio_)audio_->play(shadow::sfx::menuMove);}
+        if(k==sf::Keyboard::Down){selected_=(selected_+1)%count;if(audio_)audio_->play(shadow::sfx::menuMove);}
         if(k==sf::Keyboard::Enter)activate();
     }
     void update(const float& dt) override {
         if(options_)return;
         joystickTimer_-=dt;
         const float y=Controls::axis(sf::Joystick::Y);
-        if(std::abs(y)>.5f&&joystickTimer_<=0){selected_=(selected_+(y>0?1:3))%4;joystickTimer_=.23f;}
+        if(std::abs(y)>.5f&&joystickTimer_<=0){selected_=(selected_+(y>0?1:3))%4;joystickTimer_=.23f;if(audio_)audio_->play(shadow::sfx::menuMove);}
         if(std::abs(y)<.2f)joystickTimer_=0;
     }
     void render() override {
@@ -52,14 +52,16 @@ public:
             text("Arrow keys / stick: select   Enter / A: confirm",50,465,17,sf::Color(180,190,200));
             text("Esc: quit",50,491,17,sf::Color(180,190,200));
         } else {
-            for(int i=0;i<Controls::Count+4;++i){
+            for(int i=0;i<Controls::Count+6;++i){
                 std::string label;
                 if(i<Controls::Count)label=std::string(Controls::names[i])+": "+Controls::keyName(settings_->keys[i]);
                 else if(i==Controls::Count)label="Resolution: "+std::to_string(settings_->width)+" x "+std::to_string(settings_->height);
                 else if(i==Controls::Count+1)label=settings_->fullscreen?"Mode: fullscreen":"Mode: windowed";
-                else if(i==Controls::Count+2)label="Reset key bindings";
+                else if(i==Controls::Count+2)label="Sound volume: "+std::to_string(int(settings_->effectsVolume));
+                else if(i==Controls::Count+3)label="Music volume: "+std::to_string(int(settings_->musicVolume));
+                else if(i==Controls::Count+4)label="Reset key bindings";
                 else label="Back";
-                text((i==selected_?"> ":"  ")+label,50,118+i*24,16,i==selected_?sf::Color(75,220,230):sf::Color::White);
+                text((i==selected_?"> ":"  ")+label,50,112+i*22,16,i==selected_?sf::Color(75,220,230):sf::Color::White);
             }
             text(binding_>=0?"Press a new key (Esc cancels)": "Enter: change selection / Esc: back",50,470,15,sf::Color(180,190,200));
             text(message_,50,496,14,sf::Color(240,180,95));
@@ -67,21 +69,25 @@ public:
     }
 private:
     void activate() {
+        if(audio_)audio_->play(shadow::sfx::menuSelect);
         if(options_) {
             if(selected_<Controls::Count){binding_=selected_;message_.clear();return;}
             if(selected_==Controls::Count){if(settings_->width==1920){settings_->width=1280;settings_->height=720;}else if(settings_->width==1280){settings_->width=960;settings_->height=540;}else{settings_->width=1920;settings_->height=1080;}applyWindow();}
             else if(selected_==Controls::Count+1){settings_->fullscreen=!settings_->fullscreen;applyWindow();}
-            else if(selected_==Controls::Count+2)settings_->keys=Controls::defaults;
+            else if(selected_==Controls::Count+2){settings_->effectsVolume=settings_->effectsVolume>=100.f?0.f:settings_->effectsVolume+10.f;if(audio_)audio_->setEffectsVolume(settings_->effectsVolume);}
+            else if(selected_==Controls::Count+3){settings_->musicVolume=settings_->musicVolume>=100.f?0.f:settings_->musicVolume+10.f;if(audio_)audio_->setMusicVolume(settings_->musicVolume);}
+            else if(selected_==Controls::Count+4)settings_->keys=Controls::defaults;
             else {options_=false;selected_=2;}
             message_=settings_->save()?"Saved":"Could not save settings";return;
         }
         if(selected_==2){options_=true;selected_=0;return;}
         if(selected_==3){Renderer::get_window().close();return;}
         if(selected_==1&&!settings_->serverUnlocked)return;
-        auto root=root_;auto settings=settings_;
+        auto root=root_;auto settings=settings_;auto audio=audio_;
         auto scene=WorldScene::selectLevel(shadow::levels[selected_].id,root/"shadow_levels");
-        scene->configurePresentation(settings,root/"shadow_assets/RobotoMono-Regular.ttf",[root,settings](){
-            auto menu=std::make_shared<Menu>(root,settings);menu->load();
+        scene->setAudio(audio);
+        scene->configurePresentation(settings,root/"shadow_assets/RobotoMono-Regular.ttf",[root,settings,audio](){
+            auto menu=std::make_shared<Menu>(root,settings,audio);menu->load();
             auto previous=GameSystem::get_active_scene();GameSystem::set_active_scene(menu);if(previous)previous->unload();
             Renderer::get_window().setTitle("Shadow Protocol");
         });
@@ -93,7 +99,7 @@ private:
         w.setFramerateLimit(60);
         w.setKeyRepeatEnabled(false);
     }
-    std::filesystem::path root_; std::shared_ptr<Controls> settings_;sf::Font font_;
+    std::filesystem::path root_; std::shared_ptr<Controls> settings_;std::shared_ptr<shadow::GameAudio> audio_;sf::Font font_;
     int selected_=0,binding_=-1;bool options_=false;float joystickTimer_=0;std::string message_;
 };
 }
@@ -101,12 +107,15 @@ int main(int argc,char** argv) {
     try {
         const auto root=std::filesystem::absolute(argv[0]).parent_path();
         auto settings=std::make_shared<Controls>();settings->load();
+        auto audio=std::make_shared<shadow::GameAudio>();audio->load(root/"shadow_assets");
+        audio->setEffectsVolume(settings->effectsVolume);audio->setMusicVolume(settings->musicVolume);
         if(argc>1) {
             std::shared_ptr<WorldScene> scene;
             if(const auto* level=shadow::findLevel(argv[1]))scene=WorldScene::selectLevel(level->id,root/"shadow_levels");
             else {scene=std::make_shared<WorldScene>(argv[1]);scene->load();GameSystem::set_active_scene(scene);}
-            scene->configurePresentation(settings,root/"shadow_assets/RobotoMono-Regular.ttf",[root,settings](){auto menu=std::make_shared<Menu>(root,settings);menu->load();auto previous=GameSystem::get_active_scene();GameSystem::set_active_scene(menu);if(previous)previous->unload();});
-        } else {auto menu=std::make_shared<Menu>(root,settings);menu->load();GameSystem::set_active_scene(menu);}
+            scene->setAudio(audio);
+            scene->configurePresentation(settings,root/"shadow_assets/RobotoMono-Regular.ttf",[root,settings,audio](){auto menu=std::make_shared<Menu>(root,settings,audio);menu->load();auto previous=GameSystem::get_active_scene();GameSystem::set_active_scene(menu);if(previous)previous->unload();});
+        } else {auto menu=std::make_shared<Menu>(root,settings,audio);menu->load();GameSystem::set_active_scene(menu);}
         if(settings->fullscreen&&!sf::VideoMode(settings->width,settings->height).isValid())settings->fullscreen=false;
         GameSystem::start(settings->width,settings->height,"Shadow Protocol",1.f/60.f,false,false,settings->fullscreen?sf::Style::Fullscreen:sf::Style::Default);
         return 0;
