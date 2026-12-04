@@ -15,4 +15,13 @@ add_custom_target(shadow_levels
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/resources/fonts/RobotoMono-Regular.ttf" "${shadow_runtime_directory}/shadow_assets/RobotoMono-Regular.ttf"
     VERBATIM)
 add_dependencies(shadow_protocol shadow_levels)
+
+# Install what main.cpp loads: shadow_levels and shadow_assets beside the exe.
+install(TARGETS shadow_protocol RUNTIME DESTINATION .
+    CONFIGURATIONS Release COMPONENT game)
+install(DIRECTORY levels/ DESTINATION shadow_levels
+    CONFIGURATIONS Release COMPONENT game)
+install(FILES "${PROJECT_SOURCE_DIR}/resources/fonts/RobotoMono-Regular.ttf"
+    DESTINATION shadow_assets CONFIGURATIONS Release COMPONENT game)
+
 add_subdirectory(tests)

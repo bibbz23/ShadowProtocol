@@ -38,6 +38,20 @@ cmake --build build-world --config Release --parallel 4
 ctest --test-dir build-world -C Release --output-on-failure
 ```
 
+### Windows installer
+
+Install NSIS (https://nsis.sourceforge.io), build Release, then run from the project root:
+
+```powershell
+cpack --config build/CPackConfig.cmake -C Release -G NSIS
+```
+
+This gives `build/installer/ShadowProtocol-1.0.0-win64.exe`. It installs the game, adds Start menu and desktop shortcuts, and writes `Uninstall.exe` plus an Add/Remove Programs entry. Use `-G ZIP` for a portable archive instead.
+
+SFML and Box2D are linked statically on Windows, so there are no DLLs to copy beside the executable. The MSVC runtime is bundled into the installer. Only the game is packaged, not the SFML and Box2D development files.
+
+`.github/workflows/windows.yml` builds, tests and packages on Windows for every push, and uploads the installer and zip as a build artifact.
+
 ## Play
 
 Use arrow keys and Enter in the menu. Loading Bay unlocks Server Wing after a successful extraction. The settings menu supports keyboard rebinding, reset, three resolutions and windowed/fullscreen modes. Escape returns from a mission to the menu. Default controls: WASD move, Shift sprint, C crouch, E interact, right mouse or F throw, P pause, R restart. Default controller mapping (device 0) uses left stick movement, buttons 5/4 sprint/crouch, 0 interact, 2 throw, 3 restart, 7 pause, 1 return to menu; U/R axes aim where available, otherwise use movement direction. Device mappings vary and need physical testing. Options are saved to `~/ShadowProtocol/settings.txt` on macOS or `%APPDATA%/ShadowProtocol/settings.txt` on Windows. Settings are not stored in the source archive. For direct mission testing, append `server-wing` or `loading-bay` to the launch command.
