@@ -42,7 +42,6 @@ class GameAudio {
 public:
     static constexpr std::size_t voiceCount = 16;
 
-    // Returns how many effects loaded.
     std::size_t load(const std::filesystem::path& assets);
     void play(const std::string& label);
     void updateMusic(float alert);
