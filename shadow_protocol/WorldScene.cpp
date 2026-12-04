@@ -1,5 +1,6 @@
 #include "WorldScene.hpp"
 #include "renderer.hpp"
+#include "Draw.hpp"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -22,12 +23,6 @@ shadow::Vec2 movement(const Controls& controls, float distance) {
     if (length > 1.f) { x /= length; y /= length; }
     return {x * distance, y * distance};
 }
-void drawRect(sf::RenderWindow& window, shadow::Rect r, sf::Color colour) {
-    sf::RectangleShape shape({r.w, r.h});
-    shape.setPosition(r.x, r.y);
-    shape.setFillColor(colour);
-    window.draw(shape);
-}
 // levelInfo_ points into shadow::levels, so subtracting gives the index.
 std::size_t missionIndex(const shadow::LevelInfo* info) {
     return info ? static_cast<std::size_t>(info - shadow::levels.data()) : 0;
@@ -41,16 +36,7 @@ sf::View worldView(const shadow::World& world, sf::Vector2u size) {
     view.setViewport({(1.f-w)/2.f,(.80f-h)/2.f,w,h});
     return view;
 }
-void drawCone(sf::RenderWindow& window,const shadow::World& world,shadow::Vec2 pos,shadow::Vec2 facing,float range,float halfAngle,sf::Color colour) {
-    sf::VertexArray fan(sf::TriangleFan,25);fan[0]=sf::Vertex({pos.x,pos.y},colour);
-    const float angle=std::atan2(facing.y,facing.x);
-    for(unsigned i=1;i<25;++i) {
-        const float a=angle-halfAngle+2.f*halfAngle*(i-1)/23.f;
-        const auto end=world.clipTravel(shadow::centeredBody(pos,.1f,.1f),{pos.x+range*std::cos(a),pos.y+range*std::sin(a)});
-        fan[i]=sf::Vertex({end.x,end.y},colour);
-    }
-    window.draw(fan);
-}
+
 void drawRing(sf::RenderWindow& window, shadow::Vec2 point, float radius, sf::Color colour) {
     sf::CircleShape ring(radius, 48);
     ring.setOrigin(radius, radius);
@@ -89,9 +75,20 @@ void WorldScene::resetActors() {
     player_ = shadow::centeredBody(world().playerSpawn(), actorSize, actorSize);
     playerMode_ = PlayerMode::Walk;
     guards_.clear();
-    for (auto spawn : world().guardSpawns())
-        guards_.push_back(shadow::centeredBody(spawn, actorSize, actorSize));
+    guardEntities_.list.clear();
+    securityContext_.world = &world();
+    securityContext_.player = player_;
+    securityContext_.alarm = false;
+    
+    const auto& spawns = world().guardSpawns();
+    const auto& patrols = world().patrols();
+    for (std::size_t i = 0; i < spawns.size(); ++i) {
+        shadow::Patrol patrol{{1,0}, {}}; // default: no route, facing right
+        if (i < patrols.size()) patrol = patrols[i];
+        guards_.push_back(makeGuardEntity(guardEntities_, spawns[i], patrol, (int)i, &securityContext_, &world()));
+    }
     security_.reset(world());
+    
     aimDirection_ = {1,0};
     accumulator_ = 0.f;
     feedback_.reset();
@@ -114,6 +111,20 @@ void WorldScene::setMissionPaused(bool paused) {
         mission_.value().setPaused(paused);
         accumulator_ = 0.f;
     }
+}
+
+std::vector<shadow::Rect> WorldScene::guardBodies() const {
+    std::vector<shadow::Rect> bodies;
+    for (const auto& guard: guards_) bodies.push_back(guard->guard().getBody());
+    return bodies;
+}
+
+float WorldScene::alertLevel() const {
+    float alert = security_.cameraAlert();
+    for (const auto& guard : guards_) {
+        if (guard->guard().getAwareness() > alert) alert = guard->guard().getAwareness();
+    }
+    return alert;
 }
 
 void WorldScene::reportPlayerCaught() { mission_.value().reportPlayerCaught(); }
@@ -160,7 +171,7 @@ shadow::ThrowResult WorldScene::throwDistraction(shadow::Vec2 aim) {
 }
 
 void WorldScene::interact() {
-    auto bodies = guards_;
+    auto bodies = guardBodies();
     // A closing door must not overlap an emitter still in flight.
     if (const auto& projectile = feedback_.projectile()) bodies.push_back(*projectile);
     lastInteraction_ = mission_->interact(player_, bodies);
@@ -186,7 +197,7 @@ void WorldScene::publishNoise() {
     for (const auto& event : feedback_.noiseEvents()) {
         if (event.id <= lastNoiseId_) continue;
         lastNoiseId_ = event.id;
-        security_.hear(event, guards_);
+        for (const auto& guard : guards_) guard->guard().hear(event);
         if (audio_) {
             switch (event.source) {
             case shadow::NoiseSource::Walking: audio_->play(shadow::sfx::footstep); break;
@@ -222,8 +233,20 @@ void WorldScene::step(float dt) {
     player_ = world().move(player_, delta);
     feedback_.step(dt, world(), previous, shadow::center(player_), playerMode_);
     publishNoise();
-    if(security_.update(dt,world(),player_,guards_)) reportPlayerCaught();
-    peakAlert_ = std::max(peakAlert_, security_.alert());
+    // Give guards this step's info, then update cameras and guards
+    securityContext_.world = &world();
+    securityContext_.player = player_;
+    securityContext_.alarm = security_.updateCameras(dt, world(), player_);
+    securityContext_.guardBodies = guardBodies();
+    guardEntities_.update(dt);
+
+    for (const auto& guard : guards_) {
+        if (guard->caughtPlayer()) {
+            reportPlayerCaught();
+            break;
+        }
+    }
+    peakAlert_ = std::max(peakAlert_, alertLevel());
 }
 void WorldScene::update(const float& dt) {
     auto& window = Renderer::get_window();
@@ -233,7 +256,7 @@ void WorldScene::update(const float& dt) {
         interactHeld_ = resetHeld_ = pauseHeld_ = throwHeld_ = true;
         return;
     }
-    if (audio_) audio_->updateMusic(security_.alert());
+    if (audio_) audio_->updateMusic(alertLevel());
     const bool interactDown = controls_->down(Controls::Interact);
     const bool reset = controls_->down(Controls::Restart);
     const bool pause = controls_->down(Controls::Pause);
@@ -331,7 +354,7 @@ void WorldScene::drawHud(sf::RenderWindow& window) {
     if(cooldownDenied_ && feedback_.cooldownRemaining()>0 && message.empty())message="Emitter recharging";
     if(message.empty())message="Move: "+Controls::keyName(controls_->keys[Controls::Up])+"/"+Controls::keyName(controls_->keys[Controls::Left])+"/"+Controls::keyName(controls_->keys[Controls::Down])+"/"+Controls::keyName(controls_->keys[Controls::Right])+" | Interact: "+Controls::keyName(controls_->keys[Controls::Interact])+" | RMB throw | Esc menu";
     line(message,16,506,14);
-    line("Alert",770,469,15);drawRect(window,{770,492,170,8},sf::Color(55,55,65));drawRect(window,{770,492,170*security_.alert(),8},sf::Color(240,105,65));
+    line("Alert",770,469,15);drawRect(window,{770,492,170,8},sf::Color(55,55,65));drawRect(window,{770,492,170*alertLevel(),8},sf::Color(240,105,65));
 }
 void WorldScene::render() {
     auto& window = Renderer::get_window();
@@ -367,7 +390,7 @@ void WorldScene::render() {
     }
     for (std::size_t i=0;i<world().cameras().size();++i) {
         const auto& camera=world().cameras()[i];const auto& ai=security_.cameras()[i];
-        drawCone(window,world(),camera.position,ai.facing,190.f,.52f,sf::Color(220,100,170,45));
+        drawCone(window,world(),camera.position,ai.facing,shadow::CAMERA_VIEW_RANGE,shadow::CAMERA_VIEW_ANGLE,sf::Color(220,100,170,45));
         drawRect(window, shadow::centeredBody(camera.position, 12.f, 12.f), sf::Color(179, 86, 148));
         const shadow::Vec2 tip{camera.position.x + 8.f * ai.facing.x,
                                camera.position.y + 8.f * ai.facing.y};
@@ -376,11 +399,7 @@ void WorldScene::render() {
     for (const auto& pickup : mission_.value().remainingPickups())
         drawRect(window, pickup.bounds, pickup.kind == shadow::PickupKind::Keycard
             ? sf::Color(250, 210, 80) : sf::Color(175, 110, 235));
-    for (std::size_t i=0;i<guards_.size();++i) {
-        const auto& guard=guards_[i];const auto& ai=security_.guards()[i];
-        drawCone(window,world(),shadow::center(guard),ai.facing,155.f,.65f,sf::Color(255,160,70,45));
-        drawRect(window,guard,ai.state==shadow::GuardState::Chase?sf::Color(255,90,50):sf::Color(185,55,65));
-    }
+    guardEntities_.render();
     sf::Color playerColour(45, 210, 220);
     if (playerMode_ == PlayerMode::Crouch) playerColour = sf::Color(60, 130, 180);
     if (playerMode_ == PlayerMode::Sprint) playerColour = sf::Color(120, 245, 255);
@@ -402,6 +421,7 @@ void WorldScene::unload() {
     if (audio_) audio_->stopMusic();
     audio_.reset();
     guards_.clear();
+    guardEntities_.list.clear();
     mission_.reset();
     resetEnemies_ = {};
     feedback_.reset();

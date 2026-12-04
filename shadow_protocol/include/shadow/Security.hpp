@@ -1,27 +1,33 @@
 #pragma once
-#include "shadow/PlayerFeedback.hpp"
+#include "shadow/Guard.hpp"
+
 namespace shadow {
-enum class GuardState { Patrol, Investigate, Chase, Search };
-struct GuardAI {
-    GuardState state = GuardState::Patrol;
-    Vec2 facing{1,0}, target{};
-    std::size_t waypoint = 0;
-    float awareness = 0, searchTime = 0, replan = 0;
-    std::vector<Vec2> path;
-};
-struct CameraAI { Vec2 facing{1,0}; float awareness = 0; };
+// Camera Settings
+const float CAMERA_VIEW_RANGE = 190.f;
+const float CAMERA_VIEW_ANGLE = 0.52f; // half the coen in radians
+const float CAMERA_SWEEP = 0.75f; // how far the camera turns each way in radians
+const float CAMERA_SWEEP_SPEED = 0.9f;
+const float CAMERA_AWARENESS_UP = 0.9f;
+const float CAMERA_AWARENESS_DOWN = 0.65f;
+
+struct CameraAI { Vec2 facing{1,0}; float awareness = 0.f; };
+
+// looks after cameras, guards are now handled separately (Guard.hpp)
 class Security {
 public:
     void reset(const World& world);
-    void hear(const NoiseEvent& event, const std::vector<Rect>& bodies);
-    bool update(float dt, const World& world, Rect player, std::vector<Rect>& bodies);
-    const std::vector<GuardAI>& guards() const { return guards_; }
-    const std::vector<CameraAI>& cameras() const { return cameras_; }
-    float alert() const;
+    
+    // Returns true if any cameras has fully spotted the player
+    bool updateCameras(float dt, const World& world, Rect player);
+    
+    const std::vector<CameraAI>& cameras() const {return cameraList; }
+    
+    // highest awareness of all cameras (0 to 1), used for HUD alert bar
+    float cameraAlert() const;
+    
 private:
-    std::vector<GuardAI> guards_;
-    std::vector<CameraAI> cameras_;
-    float elapsed_ = 0;
+    std::vector<CameraAI> cameraList;
+    float timer = 0.f;
+    
 };
-bool visible(const World& world, Vec2 origin, Vec2 facing, Vec2 target, float range, float halfAngle);
 } // namespace shadow
