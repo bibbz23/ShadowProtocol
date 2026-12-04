@@ -28,6 +28,10 @@ void drawRect(sf::RenderWindow& window, shadow::Rect r, sf::Color colour) {
     shape.setFillColor(colour);
     window.draw(shape);
 }
+// levelInfo_ points into shadow::levels, so subtracting gives the index.
+std::size_t missionIndex(const shadow::LevelInfo* info) {
+    return info ? static_cast<std::size_t>(info - shadow::levels.data()) : 0;
+}
 sf::View worldView(const shadow::World& world, sf::Vector2u size) {
     sf::View view(sf::FloatRect(0.f, 0.f, world.width(), world.height()));
     const float aspect=world.width()/world.height();
@@ -93,6 +97,9 @@ void WorldScene::resetActors() {
     feedback_.reset();
     interactionTime_ = 0.f;
     cooldownDenied_ = false;
+    peakAlert_ = 0.f;
+    scored_ = false;
+    score_ = {};
 }
 
 void WorldScene::restartMission() {
@@ -121,6 +128,20 @@ void WorldScene::setNoiseCallback(std::function<void(const shadow::NoiseEvent&)>
 
 void WorldScene::setAudio(std::shared_ptr<shadow::GameAudio> audio) {
     audio_ = std::move(audio);
+}
+
+void WorldScene::recordScore() {
+    if (scored_) return;
+    scored_ = true;
+    score_ = shadow::scoreRun(missionStatus().elapsedSeconds, peakAlert_);
+    if (!controls_) return;
+    if (levelInfo_) {
+        const auto mission = missionIndex(levelInfo_);
+        if (mission < controls_->bestScores.size() && score_.total() > controls_->bestScores[mission])
+            controls_->bestScores[mission] = score_.total();
+    }
+    // Also persists the unlock set by the caller.
+    controls_->save();
 }
 
 void WorldScene::setFeedbackCallback(FeedbackCallback callback) {
@@ -202,6 +223,7 @@ void WorldScene::step(float dt) {
     feedback_.step(dt, world(), previous, shadow::center(player_), playerMode_);
     publishNoise();
     if(security_.update(dt,world(),player_,guards_)) reportPlayerCaught();
+    peakAlert_ = std::max(peakAlert_, security_.alert());
 }
 void WorldScene::update(const float& dt) {
     auto& window = Renderer::get_window();
@@ -256,7 +278,10 @@ void WorldScene::update(const float& dt) {
         step(stepTime);
         accumulator_ -= stepTime;
         mission.checkExtraction(player_);
-        if(mission.status().outcome==shadow::MissionOutcome::Completed && levelInfo_==&shadow::levels.front() && !controls_->serverUnlocked) {controls_->serverUnlocked=true;controls_->save();}
+        if(mission.status().outcome==shadow::MissionOutcome::Completed) {
+            if(levelInfo_==&shadow::levels.front() && !controls_->serverUnlocked) controls_->serverUnlocked=true;
+            recordScore();
+        }
     }
     // Stop this frame as well if an enemy entity reports a catch during its update.
     for (const auto& entity : get_entities()) {
@@ -292,7 +317,14 @@ void WorldScene::drawHud(sf::RenderWindow& window) {
     if(status.outcome==shadow::MissionOutcome::Failed)objective="PLAYER CAUGHT - restart or return to menu";
     if(status.paused)objective="PAUSED - pause action to continue";
     line(objective,16,442,19,sf::Color(110,230,235));
-    std::ostringstream info;info<<"Time "<<std::fixed<<std::setprecision(1)<<status.elapsedSeconds<<"s   Keycard "<<(status.hasKeycard?"YES":"NO")<<"   Drive "<<(status.hasDrive?"YES":"NO")<<"   Emitter "<<std::ceil(feedback_.cooldownRemaining())<<"s";
+    std::ostringstream info;
+    if(status.outcome==shadow::MissionOutcome::Completed) {
+        const auto mission=missionIndex(levelInfo_);
+        info<<"Score "<<score_.total()<<"   Finish "<<score_.base<<"   Speed "<<score_.speed<<"   Stealth "<<score_.stealth;
+        if(controls_ && mission<controls_->bestScores.size()) info<<"   Best "<<controls_->bestScores[mission];
+    } else {
+        info<<"Time "<<std::fixed<<std::setprecision(1)<<status.elapsedSeconds<<"s   Keycard "<<(status.hasKeycard?"YES":"NO")<<"   Drive "<<(status.hasDrive?"YES":"NO")<<"   Emitter "<<std::ceil(feedback_.cooldownRemaining())<<"s";
+    }
     line(info.str(),16,469);
     std::string message;
     if(interactionTime_>0){using I=shadow::InteractionResult;switch(lastInteraction_){case I::KeycardCollected:message="Keycard collected";break;case I::DriveCollected:message="Drive collected";break;case I::KeycardRequired:message="Locked door: keycard required";break;case I::DoorOccupied:message="Doorway occupied";break;default:break;}}
