@@ -3,6 +3,7 @@
 #include "shadow/Levels.hpp"
 #include "shadow/PlayerFeedback.hpp"
 #include "shadow/Security.hpp"
+#include "Audio.hpp"
 #include "Controls.hpp"
 #include <filesystem>
 #include <functional>
@@ -44,6 +45,8 @@ public:
     // Callbacks observe events during the update. Copy event data that needs to outlive the call.
     void setNoiseCallback(std::function<void(const shadow::NoiseEvent&)> callback);
     void setFeedbackCallback(FeedbackCallback callback);
+    // Shared with the menu so the sounds are only loaded once.
+    void setAudio(std::shared_ptr<shadow::GameAudio> audio);
     void setMissionPaused(bool paused);
     void restartMission();
     void reportPlayerCaught();
@@ -58,6 +61,7 @@ private:
     void updateWindowTitle(sf::RenderWindow& window);
     void drawHud(sf::RenderWindow& window);
     shadow::Security security_;
+    std::shared_ptr<shadow::GameAudio> audio_;
     std::shared_ptr<Controls> controls_ = std::make_shared<Controls>();
     sf::Font font_;
     bool fontLoaded_ = false;

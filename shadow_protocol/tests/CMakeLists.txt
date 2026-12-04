@@ -19,8 +19,8 @@ target_link_libraries(shadow_level_tests PRIVATE shadow_world)
 add_test(NAME shadow_level_tests COMMAND shadow_level_tests "${CMAKE_CURRENT_SOURCE_DIR}/../levels")
 
 if (TARGET engine)
-    add_executable(shadow_scene_tests scene_tests.cpp ../WorldScene.cpp)
-    target_link_libraries(shadow_scene_tests PRIVATE shadow_world engine sfml-graphics sfml-window sfml-system)
+    add_executable(shadow_scene_tests scene_tests.cpp ../WorldScene.cpp ../Audio.cpp)
+    target_link_libraries(shadow_scene_tests PRIVATE shadow_world engine sfml-graphics sfml-window sfml-system sfml-audio)
     add_test(NAME shadow_scene_tests COMMAND shadow_scene_tests "${CMAKE_CURRENT_SOURCE_DIR}/../levels")
 endif()
 
@@ -31,3 +31,10 @@ add_test(NAME shadow_feedback_tests COMMAND shadow_feedback_tests "${CMAKE_CURRE
 add_executable(shadow_security_tests security_tests.cpp)
 target_link_libraries(shadow_security_tests PRIVATE shadow_world)
 add_test(NAME shadow_security_tests COMMAND shadow_security_tests "${CMAKE_CURRENT_SOURCE_DIR}/../levels")
+
+# Skipped by the headless test build, which has no SFML.
+if (TARGET sfml-audio)
+    add_executable(shadow_audio_tests audio_tests.cpp ../Audio.cpp)
+    target_link_libraries(shadow_audio_tests PRIVATE sfml-audio sfml-system)
+    add_test(NAME shadow_audio_tests COMMAND shadow_audio_tests)
+endif()

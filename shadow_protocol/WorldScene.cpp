@@ -119,6 +119,10 @@ void WorldScene::setNoiseCallback(std::function<void(const shadow::NoiseEvent&)>
     noiseCallback_ = std::move(callback);
 }
 
+void WorldScene::setAudio(std::shared_ptr<shadow::GameAudio> audio) {
+    audio_ = std::move(audio);
+}
+
 void WorldScene::setFeedbackCallback(FeedbackCallback callback) {
     feedbackCallback_ = std::move(callback);
 }
@@ -128,6 +132,7 @@ shadow::ThrowResult WorldScene::throwDistraction(shadow::Vec2 aim) {
     const auto result = feedback_.throwEmitter(shadow::center(player_), aim);
     if (result == shadow::ThrowResult::Ignored) return result;
     cooldownDenied_ = result == shadow::ThrowResult::OnCooldown;
+    if (audio_ && !cooldownDenied_) audio_->play(shadow::sfx::throwEmitter);
     if (feedbackCallback_)
         feedbackCallback_(cooldownDenied_ ? FeedbackEvent::ThrowOnCooldown : FeedbackEvent::DistractionThrown, nullptr);
     return result;
@@ -139,6 +144,13 @@ void WorldScene::interact() {
     if (const auto& projectile = feedback_.projectile()) bodies.push_back(*projectile);
     lastInteraction_ = mission_->interact(player_, bodies);
     interactionTime_ = 1.3f;
+    if (audio_) {
+        if (lastInteraction_ == shadow::InteractionResult::KeycardCollected ||
+            lastInteraction_ == shadow::InteractionResult::DriveCollected)
+            audio_->play(shadow::sfx::pickup);
+        else if (lastInteraction_ == shadow::InteractionResult::KeycardRequired)
+            audio_->play(shadow::sfx::locked);
+    }
     if (!feedbackCallback_) return;
     switch (lastInteraction_) {
     case shadow::InteractionResult::KeycardCollected: feedbackCallback_(FeedbackEvent::KeycardCollected, nullptr); break;
@@ -154,6 +166,14 @@ void WorldScene::publishNoise() {
         if (event.id <= lastNoiseId_) continue;
         lastNoiseId_ = event.id;
         security_.hear(event, guards_);
+        if (audio_) {
+            switch (event.source) {
+            case shadow::NoiseSource::Walking: audio_->play(shadow::sfx::footstep); break;
+            case shadow::NoiseSource::Sprinting: audio_->play(shadow::sfx::sprint); break;
+            case shadow::NoiseSource::Crouching: audio_->play(shadow::sfx::crouch); break;
+            case shadow::NoiseSource::Distraction: audio_->play(shadow::sfx::distraction); break;
+            }
+        }
         if (noiseCallback_) noiseCallback_(event);
         if (feedbackCallback_) {
             feedbackCallback_(FeedbackEvent::NoiseGenerated, &event);
@@ -191,6 +211,7 @@ void WorldScene::update(const float& dt) {
         interactHeld_ = resetHeld_ = pauseHeld_ = throwHeld_ = true;
         return;
     }
+    if (audio_) audio_->updateMusic(security_.alert());
     const bool interactDown = controls_->down(Controls::Interact);
     const bool reset = controls_->down(Controls::Restart);
     const bool pause = controls_->down(Controls::Pause);
@@ -346,6 +367,8 @@ void WorldScene::render() {
     drawHud(window);
 }
 void WorldScene::unload() {
+    if (audio_) audio_->stopMusic();
+    audio_.reset();
     guards_.clear();
     mission_.reset();
     resetEnemies_ = {};
