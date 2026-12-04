@@ -5,7 +5,8 @@
 #include <stdexcept>
 #include <vector>
 
-// GameAudio is left out because its sf::Sound voices open an audio device.
+// Needs a sound card. SFML opens the audio device for any audio object, including
+// sf::SoundBuffer, so this is skipped on build machines that have no sound output.
 namespace {
 std::filesystem::path writeTone(const std::filesystem::path& file) {
     sf::SoundBuffer buffer;
