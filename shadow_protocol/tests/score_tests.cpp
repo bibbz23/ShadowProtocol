@@ -1,6 +1,7 @@
 #include "shadow/Score.hpp"
 
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 
 namespace {
@@ -35,7 +36,8 @@ int main() {
         const auto suspicious = shadow::scoreRun(0.0, 0.5f);
         check(suspicious.stealth == 150, "a partial alert costs part of the stealth marks");
 
-        const auto broken = shadow::scoreRun(1.0 / 0.0, 2.f);
+        // MSVC rejects 1.0/0.0 at compile time, so build the infinity this way.
+        const auto broken = shadow::scoreRun(std::numeric_limits<double>::infinity(), 2.f);
         check(broken.speed == 0 && broken.stealth == 0, "bad values score nothing extra");
 
         std::cout << "12 checks passed.\n";
