@@ -43,7 +43,12 @@ int main(int argc, char** argv) {
             status.hasDrive || status.elapsedSeconds != 0 || status.outcome != shadow::MissionOutcome::Active)
             throw std::runtime_error("Server Wing must start as a fresh scene");
         server->reportPlayerCaught();
-        server->guardBodies().front().x += 32.f;
+        {
+            auto& guard = server->guards().front()->guard();
+            auto body = guard.getBody();
+            body.x += 32.f;
+            guard.setBody(body);
+        }
         server->restartMission();
         if (server->missionStatus().outcome != shadow::MissionOutcome::Active ||
             shadow::center(server->guardBodies().front()).x != server->world().guardSpawns().front().x)
