@@ -48,7 +48,7 @@ cpack --config build/CPackConfig.cmake -C Release -G NSIS
 
 This gives `build/installer/ShadowProtocol-1.0.0-win64.exe`. It installs the game, adds Start menu and desktop shortcuts, and writes `Uninstall.exe` plus an Add/Remove Programs entry. Use `-G ZIP` for a portable archive instead.
 
-SFML and Box2D are linked statically on Windows, so there are no DLLs to copy beside the executable. The MSVC runtime is bundled into the installer. Only the game is packaged, not the SFML and Box2D development files.
+SFML and Box2D are linked statically on Windows, so the only dll the game needs is `openal32.dll`, which SFML uses for audio. The build copies it beside the exe and the installer includes it, along with the MSVC runtime. Only the game is packaged, not the SFML and Box2D development files.
 
 `.github/workflows/windows.yml` builds, tests and packages on Windows for every push, and uploads the installer and zip as a build artifact.
 

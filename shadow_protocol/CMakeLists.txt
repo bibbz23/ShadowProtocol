@@ -17,6 +17,18 @@ add_custom_target(shadow_levels
     VERBATIM)
 add_dependencies(shadow_protocol shadow_levels)
 
+# SFML audio needs OpenAL as a dll even when SFML itself is linked statically,
+# so it has to sit beside the exe or nothing that plays sound will start.
+if (WIN32)
+    set(shadow_openal "${CMAKE_SOURCE_DIR}/lib/SFML/extlibs/bin/x64/openal32.dll")
+    add_custom_command(TARGET shadow_protocol POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${shadow_openal}" "$<TARGET_FILE_DIR:shadow_protocol>"
+        VERBATIM)
+    install(FILES "${shadow_openal}" DESTINATION .
+        CONFIGURATIONS Release COMPONENT game)
+endif()
+
 # Install what main.cpp loads: shadow_levels and shadow_assets beside the exe.
 install(TARGETS shadow_protocol RUNTIME DESTINATION .
     CONFIGURATIONS Release COMPONENT game)

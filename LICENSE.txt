@@ -16,5 +16,7 @@ Roboto Mono - supplied with the lab resources; verify the original distribution
 and its licence before release.
 Sound effects and music - Pixabay - https://pixabay.com - used under the Pixabay
 content licence, which asks for no attribution.
+OpenAL Soft - LGPL - https://openal-soft.org - shipped as openal32.dll, taken
+from the SFML extlibs folder and used for audio playback.
 
 Full licence texts are in lib/SFML/license.md and lib/box2d/LICENSE.
