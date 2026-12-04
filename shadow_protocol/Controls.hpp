@@ -1,4 +1,5 @@
 #pragma once
+#include "shadow/Levels.hpp"
 #include <SFML/Graphics.hpp>
 #include <array>
 #include <filesystem>
@@ -16,6 +17,8 @@ struct Controls {
     unsigned width=1920,height=1080;
     bool fullscreen=false;
     bool serverUnlocked=false;
+    float effectsVolume=70.f,musicVolume=50.f;
+    std::array<int,shadow::levels.size()> bestScores{};
     static std::filesystem::path file() {
 #ifdef _WIN32
         const char* base=std::getenv("APPDATA");
@@ -38,11 +41,17 @@ struct Controls {
         for(auto& k:candidate){int n;if(!(in>>n)||n<0||n>=sf::Keyboard::KeyCount||n==sf::Keyboard::Escape)return;k=static_cast<sf::Keyboard::Key>(n);}
         for(unsigned i=0;i<Count;++i)for(unsigned j=i+1;j<Count;++j)if(candidate[i]==candidate[j])return;
         keys=candidate;
+        // Written after the keys so older settings files still load.
+        float effects,music;
+        if(in>>effects>>music){effectsVolume=std::clamp(effects,0.f,100.f);musicVolume=std::clamp(music,0.f,100.f);}
+        for(auto& best:bestScores){int value;if(!(in>>value)||value<0)return;best=value;}
     }
     bool save() const {
         std::error_code ec; std::filesystem::create_directories(file().parent_path(),ec); if(ec)return false;
         std::ofstream out(file());out<<width<<' '<<height<<' '<<fullscreen<<' '<<serverUnlocked<<'\n';
-        for(auto key:keys)out<<int(key)<<' ';out<<'\n';return bool(out);
+        for(auto key:keys)out<<int(key)<<' ';out<<'\n';
+        out<<effectsVolume<<' '<<musicVolume<<'\n';
+        for(int best:bestScores)out<<best<<' ';out<<'\n';return bool(out);
     }
     bool down(Action a) const {
         if(sf::Keyboard::isKeyPressed(keys[a]))return true;

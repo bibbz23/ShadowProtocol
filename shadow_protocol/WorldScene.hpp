@@ -3,6 +3,8 @@
 #include "shadow/Levels.hpp"
 #include "shadow/PlayerFeedback.hpp"
 #include "shadow/Security.hpp"
+#include "shadow/Score.hpp"
+#include "Audio.hpp"
 #include "Controls.hpp"
 #include <filesystem>
 #include <functional>
@@ -30,6 +32,8 @@ public:
     void unload() override;
     void configurePresentation(std::shared_ptr<Controls> controls, const std::filesystem::path& fontPath, std::function<void()> returnToMenu);
     float alertLevel() const { return security_.alert(); }
+    // Only meaningful once the mission is completed.
+    const shadow::ScoreBreakdown& score() const { return score_; }
     void handleEvent(const sf::Event& event) override;
 
     shadow::World& world() { return mission_.value().world(); }
@@ -44,6 +48,8 @@ public:
     // Callbacks observe events during the update. Copy event data that needs to outlive the call.
     void setNoiseCallback(std::function<void(const shadow::NoiseEvent&)> callback);
     void setFeedbackCallback(FeedbackCallback callback);
+    // Shared with the menu so the sounds are only loaded once.
+    void setAudio(std::shared_ptr<shadow::GameAudio> audio);
     void setMissionPaused(bool paused);
     void restartMission();
     void reportPlayerCaught();
@@ -57,7 +63,13 @@ private:
     void publishNoise();
     void updateWindowTitle(sf::RenderWindow& window);
     void drawHud(sf::RenderWindow& window);
+    // Scores the run and keeps the best one per mission.
+    void recordScore();
+    shadow::ScoreBreakdown score_;
+    float peakAlert_ = 0.f;
+    bool scored_ = false;
     shadow::Security security_;
+    std::shared_ptr<shadow::GameAudio> audio_;
     std::shared_ptr<Controls> controls_ = std::make_shared<Controls>();
     sf::Font font_;
     bool fontLoaded_ = false;
